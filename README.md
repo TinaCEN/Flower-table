@@ -1,32 +1,23 @@
-# React + TypeScript + Vite
+# 花桌
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+一张可以俯看的小桌子。桌上是陶土花瓶，你可以换桌布、点罐子让它们互相碰一碰，再在瓶身上画一笔，撒下一颗随机的种子。
 
-Currently, two official plugins are available:
+## 怎么玩
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- 拖动画面可以转一转视角，滚轮拉近。
+- 点一只花瓶，它会晃，并常常去撞旁边的罐子。
+- 在**空**瓶身上按住拖动，画一条手绘的线。松手后长出一束随机的花：雏菊、郁金香、毛茛、红掌、非洲菊、波斯菊、野草、多肉或观叶，土培或水培都有可能。
+- 点开花束，右侧可以改种类、颜色、朵数、高低和疏密。
+- 桌布可以换成条纹、格纹、波点、波浪或棋盘，再配不同的颜色。
+- 「让桌子开花」会给每一只空瓶都种上花。「6 / 7 / 8」会换一桌新罐子。
 
-## React Compiler
+花瓶、涂鸦和桌布会记在浏览器本地，刷新还在。
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## 本地运行
 
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm install
+npm run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+开发服务器默认开在 `127.0.0.1:5287`。

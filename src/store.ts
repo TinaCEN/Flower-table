@@ -1,0 +1,204 @@
+import { create } from 'zustand'
+import { CLOTH_COLORS, CLOTH_PATTERNS, type ClothPattern } from '@/lib/colors'
+import { countRange, KIND_META, sprout } from '@/lib/plants'
+import { randSeed } from '@/lib/random'
+import { disposeVaseArt, repaintVase } from '@/lib/textures'
+import { disposeVaseGeometries, makeVases, SHAPE_NAME } from '@/lib/vases'
+import type { Medium, Plant, PlantKind, Stroke, Vase } from '@/types'
+
+const KEY = 'flower-table-v1'
+
+type Data = {
+  clothPattern: ClothPattern
+  clothColor: string
+  vaseCount: number
+  vases: Vase[]
+  plants: Plant[]
+  strokes: Record<string, Stroke[]>
+  selectedVaseId: string | null
+  selectedPlantId: string | null
+}
+
+type State = Data & {
+  setCloth: (pattern: ClothPattern, color?: string) => void
+  selectVase: (id: string | null) => void
+  selectPlant: (id: string | null) => void
+  clearSelection: () => void
+  addStroke: (vaseId: string, stroke: Stroke) => void
+  sow: (vaseId: string) => Plant | null
+  reroll: (vaseId: string) => Plant
+  updatePlant: (id: string, patch: Partial<Pick<Plant, 'kind' | 'medium' | 'petal' | 'petalAlt' | 'center' | 'stem' | 'count' | 'height' | 'spread'>>) => void
+  removePlant: (id: string) => void
+  eraseVase: (id: string) => void
+  bloomAll: () => void
+  clearPlants: () => void
+  setVaseCount: (count: number) => void
+}
+
+function fresh(count = 7): Data {
+  return {
+    clothPattern: 'gingham',
+    clothColor: '#4a86e8',
+    vaseCount: count,
+    vases: makeVases(count, randSeed()),
+    plants: [],
+    strokes: {},
+    selectedVaseId: null,
+    selectedPlantId: null,
+  }
+}
+
+function isPattern(value: unknown): value is ClothPattern {
+  return CLOTH_PATTERNS.some((item) => item.id === value)
+}
+
+function isKind(value: unknown): value is PlantKind {
+  return typeof value === 'string' && value in KIND_META
+}
+
+function isMedium(value: unknown): value is Medium {
+  return value === 'soil' || value === 'water'
+}
+
+function load(): Data | null {
+  if (typeof localStorage === 'undefined') return null
+  try {
+    const raw = localStorage.getItem(KEY)
+    if (!raw) return null
+    const data = JSON.parse(raw) as Partial<Data>
+    if (!Array.isArray(data.vases) || data.vases.length < 6 || data.vases.length > 8) return null
+    const vases = data.vases.filter((vase): vase is Vase => {
+      if (!vase || typeof vase !== 'object') return false
+      const shape = (vase as Vase).shape
+      return typeof shape === 'string' && shape in SHAPE_NAME && typeof (vase as Vase).id === 'string'
+    })
+    if (vases.length !== data.vases.length) return null
+    const ids = new Set(vases.map((vase) => vase.id))
+    const plants = (Array.isArray(data.plants) ? data.plants : []).filter(
+      (plant): plant is Plant =>
+        !!plant &&
+        ids.has(plant.vaseId) &&
+        isKind(plant.kind) &&
+        isMedium(plant.medium) &&
+        typeof plant.petal === 'string',
+    )
+    const color = CLOTH_COLORS.some((item) => item.color === data.clothColor) ? data.clothColor! : '#4a86e8'
+    return {
+      clothPattern: isPattern(data.clothPattern) ? data.clothPattern : 'gingham',
+      clothColor: color,
+      vaseCount: vases.length,
+      vases,
+      plants,
+      strokes: data.strokes && typeof data.strokes === 'object' ? data.strokes : {},
+      selectedVaseId: null,
+      selectedPlantId: null,
+    }
+  } catch {
+    return null
+  }
+}
+
+function remember(data: Data) {
+  try {
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({
+        clothPattern: data.clothPattern,
+        clothColor: data.clothColor,
+        vaseCount: data.vaseCount,
+        vases: data.vases,
+        plants: data.plants,
+        strokes: data.strokes,
+      }),
+    )
+  } catch {
+    // A full table of doodles can exceed the quota. The scene still works for this visit.
+  }
+}
+
+export const useStore = create<State>((set, get) => ({
+  ...(load() ?? fresh()),
+  setCloth: (pattern, color) =>
+    set({
+      clothPattern: pattern,
+      clothColor: color ?? get().clothColor,
+    }),
+  selectVase: (id) => {
+    const plant = id ? get().plants.find((item) => item.vaseId === id) : undefined
+    set({ selectedVaseId: id, selectedPlantId: plant?.id ?? null })
+  },
+  selectPlant: (id) => {
+    const plant = get().plants.find((item) => item.id === id)
+    set({ selectedPlantId: id, selectedVaseId: plant?.vaseId ?? null })
+  },
+  clearSelection: () => set({ selectedVaseId: null, selectedPlantId: null }),
+  addStroke: (vaseId, stroke) =>
+    set((state) => ({
+      strokes: { ...state.strokes, [vaseId]: [...(state.strokes[vaseId] ?? []), stroke] },
+    })),
+  sow: (vaseId) => {
+    if (get().plants.some((plant) => plant.vaseId === vaseId)) return null
+    const plant = sprout(vaseId)
+    set((state) => ({
+      plants: [...state.plants, plant],
+      selectedVaseId: vaseId,
+      selectedPlantId: plant.id,
+    }))
+    return plant
+  },
+  reroll: (vaseId) => {
+    const plant = sprout(vaseId)
+    set((state) => ({
+      plants: [...state.plants.filter((item) => item.vaseId !== vaseId), plant],
+      selectedVaseId: vaseId,
+      selectedPlantId: plant.id,
+    }))
+    return plant
+  },
+  updatePlant: (id, patch) =>
+    set((state) => ({
+      plants: state.plants.map((plant) => {
+        if (plant.id !== id) return plant
+        const next = { ...plant, ...patch }
+        if (patch.kind && patch.kind !== plant.kind) {
+          const [min, max] = countRange(patch.kind)
+          next.count = Math.min(max, Math.max(min, next.count))
+        }
+        return next
+      }),
+    })),
+  removePlant: (id) =>
+    set((state) => ({
+      plants: state.plants.filter((plant) => plant.id !== id),
+      selectedPlantId: state.selectedPlantId === id ? null : state.selectedPlantId,
+    })),
+  eraseVase: (id) => {
+    set((state) => ({ strokes: { ...state.strokes, [id]: [] } }))
+    const vase = get().vases.find((item) => item.id === id)
+    if (vase) repaintVase(vase, [])
+  },
+  bloomAll: () =>
+    set((state) => ({
+      plants: state.vases.map((vase) => sprout(vase.id)),
+      selectedPlantId: null,
+      selectedVaseId: null,
+    })),
+  clearPlants: () => set({ plants: [], selectedPlantId: null }),
+  setVaseCount: (count) => {
+    disposeVaseArt()
+    disposeVaseGeometries()
+    const vases = makeVases(count, randSeed())
+    set({
+      vaseCount: count,
+      vases,
+      plants: [],
+      strokes: {},
+      selectedVaseId: null,
+      selectedPlantId: null,
+    })
+  },
+}))
+
+useStore.subscribe((state) => {
+  remember(state)
+})

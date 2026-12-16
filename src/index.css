@@ -128,3 +128,36 @@
     @apply font-sans;
     }
 }
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  overflow: hidden;
+  background: #ffe4d6;
+  font-family: "Geist Variable", "PingFang SC", "Noto Sans SC", sans-serif;
+}
+
+.panel-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #e4cfc0 transparent;
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.rise-in {
+  animation: rise-in 0.35s ease-out;
+}
