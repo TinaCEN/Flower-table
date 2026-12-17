@@ -4,7 +4,7 @@ import { countRange, KIND_META, sprout } from '@/lib/plants'
 import { randSeed } from '@/lib/random'
 import { repaintVase } from '@/lib/textures'
 import { fillBench, makeVases, SHAPE_NAME } from '@/lib/vases'
-import type { Medium, Plant, PlantKind, Stroke, Vase } from '@/types'
+import type { Medium, Plant, PlantKind, SketchStroke, Stroke, Vase } from '@/types'
 
 const KEY = 'flower-table-v1'
 
@@ -28,6 +28,7 @@ type State = Data & {
   clearSelection: () => void
   addStroke: (vaseId: string, stroke: Stroke) => void
   sow: (vaseId: string) => Plant | null
+  drawOn: (vaseId: string, pts: [number, number, number][], normal: [number, number, number]) => { plant: Plant; fresh: boolean }
   reroll: (vaseId: string) => Plant
   updatePlant: (id: string, patch: Partial<Pick<Plant, 'kind' | 'medium' | 'petal' | 'petalAlt' | 'center' | 'stem' | 'count' | 'height' | 'spread'>>) => void
   removePlant: (id: string) => void
@@ -36,6 +37,22 @@ type State = Data & {
   clearPlants: () => void
   setVaseCount: (count: number) => void
   moveVase: (id: string, x: number, z: number) => void
+}
+
+function withPaths(plant: Plant): Plant {
+  const raw = (plant as Plant & { paths?: SketchStroke[] }).paths
+  const paths = Array.isArray(raw)
+    ? raw.filter(
+        (stroke) =>
+          !!stroke &&
+          Array.isArray(stroke.pts) &&
+          stroke.pts.length >= 2 &&
+          stroke.pts.every((point) => Array.isArray(point) && point.length === 3) &&
+          Array.isArray(stroke.normal) &&
+          stroke.normal.length === 3,
+      )
+    : []
+  return { ...plant, paths }
 }
 
 function fresh(count = 7): Data {
@@ -78,14 +95,16 @@ function load(): Data | null {
     })
     if (vases.length !== data.vases.length) return null
     const ids = new Set(vases.map((vase) => vase.id))
-    const plants = (Array.isArray(data.plants) ? data.plants : []).filter(
-      (plant): plant is Plant =>
-        !!plant &&
-        ids.has(plant.vaseId) &&
-        isKind(plant.kind) &&
-        isMedium(plant.medium) &&
-        typeof plant.petal === 'string',
-    )
+    const plants = (Array.isArray(data.plants) ? data.plants : [])
+      .filter(
+        (plant): plant is Plant =>
+          !!plant &&
+          ids.has(plant.vaseId) &&
+          isKind(plant.kind) &&
+          isMedium(plant.medium) &&
+          typeof plant.petal === 'string',
+      )
+      .map(withPaths)
     const color = CLOTH_COLORS.some((item) => item.color === data.clothColor) ? data.clothColor! : '#4a86e8'
     const count = typeof data.vaseCount === 'number' ? data.vaseCount : vases.length
     return {
@@ -157,8 +176,32 @@ export const useStore = create<State>((set, get) => ({
     }))
     return plant
   },
+  drawOn: (vaseId, pts, normal) => {
+    const path: SketchStroke = { pts, normal, born: Date.now() }
+    const existing = get().plants.find((item) => item.vaseId === vaseId)
+    if (!existing) {
+      const plant = { ...sprout(vaseId), paths: [path] }
+      set((state) => ({
+        plants: [...state.plants, plant],
+        selectedVaseId: vaseId,
+        selectedPlantId: plant.id,
+        clothOpen: false,
+      }))
+      return { plant, fresh: true }
+    }
+    const paths = [...(existing.paths ?? []), path].slice(-6)
+    const plant = { ...existing, paths }
+    set((state) => ({
+      plants: state.plants.map((item) => (item.vaseId === vaseId ? plant : item)),
+      selectedVaseId: vaseId,
+      selectedPlantId: existing.id,
+      clothOpen: false,
+    }))
+    return { plant, fresh: false }
+  },
   reroll: (vaseId) => {
-    const plant = sprout(vaseId)
+    const previous = get().plants.find((item) => item.vaseId === vaseId)
+    const plant = { ...sprout(vaseId), paths: previous?.paths ?? [] }
     set((state) => ({
       plants: [...state.plants.filter((item) => item.vaseId !== vaseId), plant],
       selectedVaseId: vaseId,

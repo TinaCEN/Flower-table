@@ -11,7 +11,8 @@ import {
 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { mulberry32, type Rng } from '@/lib/random'
-import type { Plant, PlantKind } from '@/types'
+import type { Plant, PlantKind, SketchStroke } from '@/types'
+import { brushRibbon, resample, soften } from '@/scene/brush'
 import { wash } from '@/scene/paint'
 
 const unit = new Vector3(1, 1, 1)
@@ -483,6 +484,80 @@ export function buildBouquet(plant: Plant, mouthR: number) {
   }
 
   return pack(geos)
+}
+
+function walk(pts: Vector3[], count: number) {
+  const mark = [0]
+  for (let i = 1; i < pts.length; i++) mark.push(mark[i - 1] + pts[i].distanceTo(pts[i - 1]))
+  const total = mark[mark.length - 1] || 1
+  const spots: { at: Vector3; tangent: Vector3 }[] = []
+  for (let k = 0; k < count; k++) {
+    const u = count === 1 ? 0.78 : 0.18 + (0.74 * k) / (count - 1)
+    const dist = total * u
+    let i = 1
+    while (i < mark.length - 1 && mark[i] < dist) i++
+    const span = mark[i] - mark[i - 1] || 1
+    const t = Math.min(1, Math.max(0, (dist - mark[i - 1]) / span))
+    const at = pts[i - 1].clone().lerp(pts[i], t)
+    const tangent = pts[i].clone().sub(pts[i - 1])
+    if (tangent.lengthSq() < 1e-8) tangent.set(0, 1, 0)
+    else tangent.normalize()
+    spots.push({ at, tangent })
+  }
+  return { spots, total }
+}
+
+export function buildSketch(plant: Plant, stroke: SketchStroke) {
+  const rng = mulberry32((plant.seed || 1) ^ stroke.born)
+  const raw = stroke.pts.map((point) => new Vector3(point[0], point[1], point[2]))
+  const pts = resample(soften(raw))
+  const normal = new Vector3(stroke.normal[0], stroke.normal[1], stroke.normal[2])
+  if (normal.lengthSq() < 1e-6) normal.set(0, 0, 1)
+  normal.normalize()
+  const stem = new Color(plant.stem)
+  const petalColor = new Color(plant.petal)
+  const alt = new Color(plant.petalAlt)
+  const center = new Color(plant.center)
+  const body = petalColor.clone().lerp(stem, 0.22)
+  const edge = petalColor.clone().lerp(new Color('#fff6ef'), 0.78)
+  const line = brushRibbon(pts, normal, body, edge, 1)
+  const lineGeos = line ? [line] : []
+  const bloomGeos: BufferGeometry[] = []
+
+  if (pts.length >= 2) {
+    const room = Math.max(1, Math.round(walk(pts, 1).total / (plant.kind === 'grass' ? 0.09 : 0.2)))
+    const count = Math.max(1, Math.min(plant.kind === 'grass' ? plant.count * 2 : plant.count, room))
+    const { spots } = walk(pts, count)
+    for (const spot of spots) {
+      const origin = spot.at.clone().addScaledVector(normal, 0.05 * plant.spread)
+      const yaw = Math.atan2(spot.tangent.x, spot.tangent.z)
+      const scale = (0.85 + rng() * 0.25) * (0.82 + plant.height * 0.4)
+      if (plant.kind === 'grass') {
+        blade(bloomGeos, origin, yaw, (0.22 + rng() * 0.28) * plant.height, stem.clone().lerp(petalColor, 0.2), rng() * 20)
+      } else if (plant.kind === 'succulent') {
+        succulent(bloomGeos, rng, origin, scale, stem.clone().lerp(petalColor, 0.35), stem.clone().lerp(alt, 0.55))
+      } else if (plant.kind === 'foliage') {
+        const leafColor = stem.clone().lerp(petalColor, 0.5 + rng() * 0.25)
+        leaf(bloomGeos, origin, yaw, 0.45 + rng() * 0.3, 0.18 + rng() * 0.08, 0.08, leafColor, rng() * 20)
+      } else {
+        addBloom(bloomGeos, rng, plant.kind, origin, yaw, petalColor, alt, center, scale)
+        if (rng() < 0.65) {
+          leaf(
+            bloomGeos,
+            origin.clone().addScaledVector(spot.tangent, -0.06),
+            yaw + 0.6,
+            0.9,
+            0.1,
+            0.04,
+            stem.clone().lerp(petalColor, 0.15),
+            rng() * 20,
+          )
+        }
+      }
+    }
+  }
+
+  return { line: pack(lineGeos), blooms: pack(bloomGeos) }
 }
 
 function pack(geos: BufferGeometry[]) {

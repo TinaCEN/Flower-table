@@ -294,10 +294,10 @@ export function Hud() {
           <h1 className="font-heading text-[2.65rem] leading-none text-[#7a3044]">Meadow Table</h1>
           <p className="mt-2 line-clamp-3 text-lg leading-snug text-[#8a5360] sm:line-clamp-none">
             {vase && !plant
-              ? 'Draw a line on the clay and a seed will grow. Once a bunch is in it, drag the jar to move it.'
+              ? 'Draw in the air above this jar. The line you make grows into the flower. Drag the jar once a bunch is in it.'
               : plant
-                ? 'Drag the jar, or the flowers, to slide this bunch. Change it on the right.'
-                : 'Tap the cloth for patterns, or drag a hem to tug it. Sweep across the flowers and they lean. Draw on an empty jar and a seed will grow. Select a jar, then drag it.'}
+                ? 'Draw another line above the jar and it joins the bunch. Drag the jar, or the flowers, to slide it.'
+                : 'Tap a jar, then draw in the air above it. The stroke grows into a flower. Tug a hem, or sweep the flowers and they lean.'}
           </p>
         </div>
         <div className="pointer-events-auto flex flex-col items-end gap-2">
@@ -313,7 +313,7 @@ export function Hud() {
             disabled={plants === 0}
             onClick={() => {
               clearPlants()
-              toast('The flowers are gone. The doodles stayed.')
+              toast('The flowers are gone.')
             }}
           >
             Clear the flowers
@@ -395,7 +395,7 @@ export function Hud() {
               <PlantEditor plant={plant} />
             ) : (
               <div className="rounded-2xl bg-[#fffaf2]/80 px-3 py-3 text-lg leading-snug text-[#8a5360]">
-                This {vaseTitle(vase).toLowerCase()} is empty. Draw a line and the seed will choose a flower, grass, a succulent, or leaves in water.
+                This {vaseTitle(vase).toLowerCase()} is selected. Draw freely above it, a loose line. Let go and that line becomes the flower.
               </div>
             )}
             <Button

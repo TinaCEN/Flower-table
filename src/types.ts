@@ -38,6 +38,12 @@ export type Vase = {
   seed: number
 }
 
+export type SketchStroke = {
+  pts: [number, number, number][]
+  normal: [number, number, number]
+  born: number
+}
+
 export type Plant = {
   id: string
   vaseId: string
@@ -52,6 +58,7 @@ export type Plant = {
   height: number
   spread: number
   born: number
+  paths: SketchStroke[]
 }
 
 export type Stroke = {

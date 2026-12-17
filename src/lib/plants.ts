@@ -94,6 +94,7 @@ export function sprout(vaseId: string, seed = randSeed()): Plant {
     height: range(rng, 0.78, 1.22),
     spread: range(rng, 0.82, 1.18),
     born: Date.now(),
+    paths: [],
   }
 }
 
