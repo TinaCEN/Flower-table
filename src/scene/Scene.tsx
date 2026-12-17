@@ -17,6 +17,7 @@ import {
   type Mesh,
 } from 'three'
 import { describePlant, growthOf } from '@/lib/plants'
+import { mulberry32 } from '@/lib/random'
 import { ensureVaseTexture, makeClothBump, makeClothTexture } from '@/lib/textures'
 import { clampSpot, heldJar, holdJar, relaxCrowd } from '@/lib/crowd'
 import { collarOf, crowdBody, metricsFor } from '@/lib/vases'
@@ -25,6 +26,7 @@ import { CLOTH_DEPTH, CLOTH_SEG_X, CLOTH_SEG_Z, CLOTH_WIDTH, createCloth } from 
 import { beginTravel, flushNudges, takeRise, travelY } from '@/scene/emerge'
 import { bumpMouth, chime, nudgeVase, poseOf, relocate, stepPhysics, syncBodies, warmAudio } from '@/scene/physics'
 import { brushRibbon, resample, soften } from '@/scene/brush'
+import { soilMaterial, soilStyle, waterBodyMaterial, waterLevel, waterMaterial } from '@/scene/medium'
 import { petalMaterial } from '@/scene/paint'
 import { buildBouquet, buildSketch } from '@/scene/plantGeometry'
 import { useStore } from '@/store'
@@ -418,6 +420,101 @@ function Spark({ plant }: { plant: Plant }) {
   )
 }
 
+function spanRadius(pts: Vector2[], y0: number, y1: number) {
+  let radius = Infinity
+  for (let i = 0; i <= 6; i++) radius = Math.min(radius, radiusAt(pts, y0 + ((y1 - y0) * i) / 6))
+  return radius
+}
+
+function PotFill({ pts, square, floor, plant }: { pts: Vector2[]; square: boolean; floor: string; plant: Plant | undefined }) {
+  const mouthY = pts[pts.length - 1]?.y ?? 0.4
+  const style = useMemo(() => (plant?.medium === 'soil' ? soilStyle(plant.seed) : null), [plant?.medium, plant?.seed])
+  const soil = useMemo(() => (style ? soilMaterial(style) : null), [style])
+  const pebbles = useMemo(() => {
+    if (!plant || !style?.grain) return []
+    const rng = mulberry32((plant.seed || 1) ^ 0x9e3779b9)
+    const y = mouthY * style.level
+    const radius = Math.max(0.04, radiusAt(pts, y) * (square ? 0.5 : 0.58))
+    return Array.from({ length: 12 }, () => {
+      const angle = rng() * Math.PI * 2
+      const reach = Math.sqrt(rng()) * radius
+      return {
+        x: Math.cos(angle) * reach,
+        z: Math.sin(angle) * reach,
+        s: 0.008 + rng() * 0.014,
+        color: rng() < 0.5 ? style.light : style.dark,
+      }
+    })
+  }, [mouthY, plant, pts, square, style])
+
+  if (!plant) {
+    const radius = Math.max(0.045, (pts[0]?.x ?? 0.08) * (square ? 1.04 : 0.98))
+    return (
+      <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, square ? Math.PI / 4 : 0, 0]} userData={{ keep: 'jar' }}>
+        <circleGeometry args={[radius, square ? 4 : 28]} />
+        <meshStandardMaterial color={floor} roughness={0.94} />
+      </mesh>
+    )
+  }
+
+  if (plant.medium === 'water') {
+    const top = mouthY * waterLevel(plant.seed)
+    const bottom = Math.max(0.05, top * 0.55)
+    const surface = Math.max(0.045, radiusAt(pts, top) * (square ? 0.9 : 0.93))
+    const body = Math.max(0.04, Math.min(surface * 0.92, spanRadius(pts, bottom, top) * 0.84))
+    const height = Math.max(0.035, top - bottom)
+    const floorR = Math.max(0.04, (pts[0]?.x ?? 0.08) * (square ? 0.7 : 0.86))
+    return (
+      <group>
+        <mesh position={[0, 0.028, 0]} rotation={square ? [0, 0, 0] : [-Math.PI / 2, 0, 0]} userData={{ keep: 'jar' }}>
+          {square ? <boxGeometry args={[floorR * 2, 0.008, floorR * 2]} /> : <circleGeometry args={[floorR, 24]} />}
+          <meshStandardMaterial color={floor} roughness={0.18} metalness={0.08} />
+        </mesh>
+        <mesh position={[0, bottom + height / 2, 0]} renderOrder={2} userData={{ keep: 'jar' }}>
+          {square ? <boxGeometry args={[body * 2, height, body * 2]} /> : <cylinderGeometry args={[body, body * 0.92, height, 32]} />}
+          <primitive object={waterBodyMaterial} attach="material" />
+        </mesh>
+        <mesh position={[0, top, 0]} rotation={square ? [0, 0, 0] : [-Math.PI / 2, 0, 0]} renderOrder={3} userData={{ keep: 'jar' }}>
+          {square ? <boxGeometry args={[surface * 2, 0.01, surface * 2]} /> : <circleGeometry args={[surface, 40]} />}
+          <primitive object={waterMaterial} attach="material" />
+        </mesh>
+        <mesh
+          position={[surface * (square ? 0.12 : 0.18), top + 0.006, -surface * 0.14]}
+          rotation={[-Math.PI / 2, 0, -0.6]}
+          renderOrder={4}
+        >
+          <circleGeometry args={[surface * 0.2, square ? 4 : 18]} />
+          <meshBasicMaterial color="#ffffff" transparent opacity={0.72} depthWrite={false} />
+        </mesh>
+        {!square && (
+          <mesh position={[0, top + 0.002, 0]} rotation={[Math.PI / 2, 0, 0]} renderOrder={4}>
+            <torusGeometry args={[surface * 0.62, 0.004, 8, 36]} />
+            <meshBasicMaterial color="#ffffff" transparent opacity={0.45} depthWrite={false} />
+          </mesh>
+        )}
+      </group>
+    )
+  }
+
+  const y = mouthY * (style?.level ?? 0.95)
+  const radius = Math.max(0.045, radiusAt(pts, y) * (square ? 0.9 : 0.93))
+  const depth = 0.014
+  return (
+    <group>
+      <mesh position={[0, y - depth / 2, 0]} userData={{ keep: 'jar' }}>
+        {square ? <boxGeometry args={[radius * 2, depth, radius * 2]} /> : <cylinderGeometry args={[radius, radius, depth, 40]} />}
+        {soil && <primitive object={soil} attach="material" />}
+      </mesh>
+      {pebbles.map((pebble, index) => (
+        <mesh key={index} position={[pebble.x, y + pebble.s * 0.2, pebble.z]} userData={{ keep: 'jar' }}>
+          <sphereGeometry args={[pebble.s, 8, 6]} />
+          <meshStandardMaterial color={pebble.color} roughness={1} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+
 function VaseMesh({ vase, shown }: { vase: Vase; shown: boolean }) {
   const ref = useRef<Group>(null)
   const metrics = useMemo(() => metricsFor(vase), [vase])
@@ -444,10 +541,6 @@ function VaseMesh({ vase, shown }: { vase: Vase; shown: boolean }) {
 
   const square = vase.squish > 1
   const floorColor = useMemo(() => '#' + new Color(vase.body).multiplyScalar(0.58).getHexString(), [vase.body])
-  const waterLine = metrics.mouthY * 0.4
-  const interiorY = plant?.medium === 'water' ? waterLine : 0.03
-  const interiorR =
-    (plant?.medium === 'water' ? radiusAt(metrics.pts, waterLine) : metrics.pts[0].x) * (square ? 1.04 : 0.98)
 
   return (
     <group ref={ref}>
@@ -482,18 +575,7 @@ function VaseMesh({ vase, shown }: { vase: Vase; shown: boolean }) {
             <meshStandardMaterial color={vase.body} roughness={0.66} />
           </mesh>
         )}
-        <group position={[0, interiorY, 0]} rotation={[0, square ? Math.PI / 4 : 0, 0]}>
-          <mesh rotation={[-Math.PI / 2, 0, 0]} userData={{ keep: 'jar' }}>
-            <circleGeometry args={[Math.max(0.045, interiorR), square ? 4 : 28]} />
-            <meshStandardMaterial
-              color={plant ? (plant.medium === 'water' ? '#7ecfee' : '#5c4032') : floorColor}
-              roughness={plant?.medium === 'water' ? 0.08 : 0.94}
-              metalness={plant?.medium === 'water' ? 0.04 : 0}
-              transparent={plant?.medium === 'water'}
-              opacity={plant?.medium === 'water' ? 0.72 : 1}
-            />
-          </mesh>
-        </group>
+        <PotFill pts={metrics.pts} square={square} floor={floorColor} plant={plant} />
         {plant && (
           <group position={[0, metrics.mouthY - 0.03, 0]}>
             <Bouquet plant={plant} mouthR={metrics.mouthR} home={vase.home} vase={vase} />
