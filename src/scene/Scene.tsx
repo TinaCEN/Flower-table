@@ -418,7 +418,7 @@ export function Scene() {
     <div className="absolute inset-0">
       <Canvas
         dpr={[1, 1.75]}
-        camera={{ position: [2.55, 5.35, 4.55], fov: 32, near: 0.1, far: 40 }}
+        camera={{ position: [5.19, 10.74, 9.27], fov: 32, near: 0.1, far: 50 }}
         gl={{ antialias: true, alpha: true }}
         onPointerMissed={() => useStore.getState().clearSelection()}
         onCreated={({ scene }) => {
@@ -445,8 +445,8 @@ export function Scene() {
           maxPolarAngle={1.08}
           minAzimuthAngle={-1.15}
           maxAzimuthAngle={1.15}
-          minDistance={4.8}
-          maxDistance={11}
+          minDistance={6}
+          maxDistance={20}
         />
       </Canvas>
     </div>

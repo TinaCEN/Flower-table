@@ -2,8 +2,8 @@ import { windAt } from '@/scene/breeze'
 
 export const CLOTH_WIDTH = 6.5
 export const CLOTH_DEPTH = 5.05
-export const CLOTH_SEG_X = 46
-export const CLOTH_SEG_Z = 34
+export const CLOTH_SEG_X = 48
+export const CLOTH_SEG_Z = 36
 
 const COLS = CLOTH_SEG_X + 1
 const ROWS = CLOTH_SEG_Z + 1
@@ -50,26 +50,51 @@ export function createCloth(): ClothSim {
   const snapPY = new Float32Array(COUNT)
   const snapPZ = new Float32Array(COUNT)
 
+  const hemX = CLOTH_WIDTH / 2 - TABLE_X
+  const hemZ = CLOTH_DEPTH / 2 - TABLE_Z
   for (let iy = 0; iy < ROWS; iy++) {
     for (let ix = 0; ix < COLS; ix++) {
       const index = iy * COLS + ix
       const rx = (ix / CLOTH_SEG_X - 0.5) * CLOTH_WIDTH
       const rz = (iy / CLOTH_SEG_Z - 0.5) * CLOTH_DEPTH
+      ax[index] = anchorOf(rx, rz)
       const ox = Math.max(0, Math.abs(rx) - TABLE_X)
       const oz = Math.max(0, Math.abs(rz) - TABLE_Z)
-      const drop = Math.hypot(ox, oz)
-      restX[index] = rx
-      restZ[index] = rz
-      ax[index] = anchorOf(rx, rz)
-      x[index] = rx - Math.sign(rx) * Math.min(ox, drop * 0.22)
-      z[index] = rz - Math.sign(rz) * Math.min(oz, drop * 0.22)
-      restX[index] = x[index]
-      restZ[index] = z[index]
-      y[index] = TABLE_Y - Math.min(0.72, drop * 0.5 + drop * drop * 0.08)
-      restY[index] = y[index]
-      px[index] = x[index]
-      py[index] = y[index]
-      pz[index] = z[index]
+      let px0 = rx
+      let py0 = TABLE_Y
+      let pz0 = rz
+      if (ox > 0 || oz > 0) {
+        const u = ox / hemX
+        const v = oz / hemZ
+        const fall = Math.min(1, Math.hypot(u, v))
+        const ease = fall * fall * (3 - 2 * fall)
+        const alongX = (rx / CLOTH_WIDTH) * Math.PI * 10 - Math.PI / 2
+        const alongZ = (rz / CLOTH_DEPTH) * Math.PI * 6 - Math.PI / 2
+        const waveX = Math.sin(alongX)
+        const waveZ = Math.sin(alongZ)
+        const mix = u / (u + v)
+        const wave = waveX * (1 - mix) + waveZ * mix
+        const lobe = Math.max(0, wave * 0.5 + 0.5) ** 0.7
+        const corner = Math.min(u, v)
+        const dip = Math.min(1, Math.max(lobe, corner * 1.15))
+        const facing = rz > 0 ? 1 : 0.88
+        const hang = ease * facing * (0.5 + dip * 0.58)
+        const crease = (1 - lobe) ** 1.6 * (1 - Math.min(1, corner))
+        const tuck = ease * (0.05 + crease * 0.28)
+        const groove = Math.sin(Math.min(1, ease) * Math.PI) * crease
+        px0 = rx - Math.sign(rx) * (ox * tuck + groove * 0.05)
+        pz0 = rz - Math.sign(rz) * (oz * tuck + groove * 0.05)
+        py0 = TABLE_Y - hang - corner * corner * 0.1
+      }
+      x[index] = px0
+      y[index] = py0
+      z[index] = pz0
+      restX[index] = px0
+      restY[index] = py0
+      restZ[index] = pz0
+      px[index] = px0
+      py[index] = py0
+      pz[index] = pz0
     }
   }
 
@@ -146,23 +171,30 @@ export function createCloth(): ClothSim {
       for (let i = 0; i < COUNT; i++) {
         if (grabbedSet?.has(i)) continue
         const weight = ax[i]
-        if (weight > 0) {
+        if (weight > 0.55) {
+          x[i] = restX[i]
+          y[i] = TABLE_Y
+          z[i] = restZ[i]
+          px[i] = x[i]
+          py[i] = y[i]
+          pz[i] = z[i]
+        } else if (weight > 0) {
           const pull = weight * 0.28
           x[i] += (restX[i] - x[i]) * pull
           z[i] += (restZ[i] - z[i]) * pull
           y[i] += (TABLE_Y - y[i]) * (0.35 + weight * 0.55)
         } else {
-          x[i] += (restX[i] - x[i]) * 0.012
-          y[i] += (restY[i] - y[i]) * 0.045
-          z[i] += (restZ[i] - z[i]) * 0.012
+          x[i] += (restX[i] - x[i]) * 0.018
+          y[i] += (restY[i] - y[i]) * 0.065
+          z[i] += (restZ[i] - z[i]) * 0.018
         }
         const onTable = Math.abs(x[i]) < TABLE_X && Math.abs(z[i]) < TABLE_Z
         if (onTable && y[i] < TABLE_Y) {
           y[i] = TABLE_Y
           py[i] = y[i]
         }
-        if (y[i] < -1.05) {
-          y[i] = -1.05
+        if (y[i] < -1.7) {
+          y[i] = -1.7
           py[i] = y[i]
         }
       }
