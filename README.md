@@ -11,6 +11,7 @@ A little table, seen from above. Clay jars sit on a cloth you can restyle. Tap a
 - Tap a bunch and the page on the right can change its kind, colors, count, height, and spread. Drag a selected jar, or its flowers, to move it across the cloth. A short click away from the jar lets it go.
 - Tap the cloth. Patterns and colors float up: stripes, gingham, dots, waves, or checks.
 - The minus beside the title hides the introduction. Plus brings it back.
+- Under the title, pick a sky: fair day, fine rain, sunlight through a lattice window, sunset, or a dark hour with fireflies.
 - Drag the numbered knob to set out anywhere from 1 to 8 jars. A new jar rises through the cloth, clinks, and pushes its neighbors aside so the clay does not overlap. “Refresh the jars” deals a new set of shapes and places them again. “Clear the flowers” clears the blooms, and “Let the table bloom” sits just under it.
 
 Jars, drawings, and the cloth are remembered in the browser.

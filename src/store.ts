@@ -5,6 +5,7 @@ import { randSeed } from '@/lib/random'
 import { disposeVaseArt, repaintVase } from '@/lib/textures'
 import { disposeVaseGeometries, fillBench, makeVases, SHAPE_NAME } from '@/lib/vases'
 import { queueRise } from '@/scene/emerge'
+import type { WeatherId } from '@/lib/weather'
 import type { Medium, Plant, PlantKind, SketchStroke, Stroke, Vase } from '@/types'
 
 const KEY = 'flower-table-v1'
@@ -22,6 +23,8 @@ type Data = {
 
 type State = Data & {
   clothOpen: boolean
+  weather: WeatherId
+  setWeather: (weather: WeatherId) => void
   toggleCloth: () => void
   setCloth: (pattern: ClothPattern, color?: string) => void
   selectVase: (id: string | null) => void
@@ -146,6 +149,8 @@ function remember(data: Data) {
 export const useStore = create<State>((set, get) => ({
   ...(load() ?? fresh()),
   clothOpen: false,
+  weather: 'fair',
+  setWeather: (weather) => set({ weather }),
   toggleCloth: () => {
     const open = !get().clothOpen
     set(open ? { clothOpen: true, selectedVaseId: null, selectedPlantId: null } : { clothOpen: false })

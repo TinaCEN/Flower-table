@@ -1,12 +1,14 @@
 import { Toaster } from '@/components/ui/sonner'
 import { Hud } from '@/components/Hud'
 import { backgroundFor } from '@/lib/colors'
+import { skyFor } from '@/lib/weather'
 import { Scene } from '@/scene/Scene'
 import { useStore } from '@/store'
 
 export default function App() {
   const clothColor = useStore((state) => state.clothColor)
-  const background = backgroundFor(clothColor)
+  const weather = useStore((state) => state.weather)
+  const background = skyFor(weather, backgroundFor(clothColor))
 
   return (
     <div

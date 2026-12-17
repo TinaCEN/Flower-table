@@ -13,6 +13,7 @@ import {
 } from '@/lib/colors'
 import { countLabel, countRange, KIND_META, KIND_ORDER } from '@/lib/plants'
 import { vaseTitle } from '@/lib/vases'
+import { WEATHERS } from '@/lib/weather'
 import { warmAudio } from '@/scene/physics'
 import { SketchPad } from '@/components/SketchPad'
 import { useStore } from '@/store'
@@ -119,6 +120,33 @@ function NoteCard({ children }: { children: ReactNode }) {
           {children}
         </p>
       )}
+    </div>
+  )
+}
+
+function WeatherBar() {
+  const weather = useStore((state) => state.weather)
+  const setWeather = useStore((state) => state.setWeather)
+  return (
+    <div className="paper-card pointer-events-auto flex w-full flex-wrap gap-1.5 rounded-[0.55rem] px-3 py-2 sm:w-auto">
+      {WEATHERS.map((item) => {
+        const selected = item.id === weather
+        return (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => setWeather(item.id)}
+            className="rounded-[0.35rem] px-2.5 py-1 text-base leading-none"
+            style={{
+              background: selected ? '#7a3044' : '#fffaf2',
+              color: selected ? '#fbf6ec' : '#7a3044',
+              boxShadow: 'inset 0 0 0 1px rgba(122,48,68,0.18)',
+            }}
+          >
+            {item.name}
+          </button>
+        )
+      })}
     </div>
   )
 }
@@ -314,13 +342,16 @@ export function Hud() {
   return (
     <div className="pointer-events-none absolute inset-0 z-10 font-sans text-[#6d2e40] select-none">
       <header className="flex flex-col gap-2 p-3 sm:flex-row sm:items-start sm:justify-between sm:gap-3 sm:p-5">
-        <NoteCard>
-          {vase && !plant
-            ? 'Draw a petal on the pad. The stems grow as usual, and the flowers take that shape. Hold the jar to drag it.'
-            : plant
-              ? 'Draw again to change the petals. The stems stay put. Hold the jar, or the flowers, to slide it.'
-              : 'Tap a jar, then draw a petal on the pad. The stems are their own. Hold a jar to slide it. Tug a hem, or sweep the flowers and they lean.'}
-        </NoteCard>
+        <div className="flex w-full flex-col items-start gap-2 sm:w-auto">
+          <NoteCard>
+            {vase && !plant
+              ? 'Draw a petal on the pad. The stems grow as usual, and the flowers take that shape. Hold the jar to drag it.'
+              : plant
+                ? 'Draw again to change the petals. The stems stay put. Hold the jar, or the flowers, to slide it.'
+                : 'Tap a jar, then draw a petal on the pad. The stems are their own. Hold a jar to slide it. Tug a hem, or sweep the flowers and they lean.'}
+          </NoteCard>
+          <WeatherBar />
+        </div>
         <div className="pointer-events-auto flex flex-col items-end gap-2">
           <JarCount
             value={vaseCount}

@@ -27,6 +27,7 @@ import { bumpMouth, chime, jarFill, nudgeVase, poseOf, relocate, stepPhysics, st
 import { soilMaterial, soilStyle, waterBodyMaterial, waterLevel, waterMaterial } from '@/scene/medium'
 import { petalMaterial } from '@/scene/paint'
 import { buildBouquet } from '@/scene/plantGeometry'
+import { Atmosphere } from '@/scene/weather'
 import { useStore } from '@/store'
 import type { Plant, Vase } from '@/types'
 
@@ -658,10 +659,7 @@ export function Scene() {
           scene.background = null
         }}
       >
-        <hemisphereLight args={['#fff6ec', '#f0b7aa', 1.15]} />
-        <ambientLight intensity={0.35} />
-        <directionalLight position={[4.5, 7.5, 2.5]} intensity={2.2} color="#fff4e5" />
-        <directionalLight position={[-4, 3.2, -2]} intensity={0.7} color="#ffc2d8" />
+        <Atmosphere />
         <Simulation />
         <BreezeField />
         <Cloth />
