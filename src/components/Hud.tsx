@@ -251,10 +251,10 @@ export function Hud() {
           <h1 className="font-heading text-[2.65rem] leading-none text-[#7a3044]">Meadow Table</h1>
           <p className="mt-2 line-clamp-3 text-lg leading-snug text-[#8a5360] sm:line-clamp-none">
             {vase && !plant
-              ? 'Draw a line on the clay. Let go, and a seed decides the flower.'
+              ? 'Draw a line on the clay and a seed will grow. Once a bunch is in it, drag the jar to move it.'
               : plant
-                ? 'Change this bunch on the right. Draw again and it only leaves a doodle.'
-                : 'Tap the cloth for patterns, or drag a hem to tug it. Sweep across the flowers and they lean in the breeze. Draw on an empty jar and a seed will grow.'}
+                ? 'Drag the jar, or the flowers, to slide this bunch. Change it on the right.'
+                : 'Tap the cloth for patterns, or drag a hem to tug it. Sweep across the flowers and they lean. Draw on an empty jar and a seed will grow. Select a jar, then drag it.'}
           </p>
         </div>
         <div className="pointer-events-auto flex flex-wrap items-center gap-2 sm:justify-end">

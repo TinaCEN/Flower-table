@@ -35,6 +35,7 @@ type State = Data & {
   bloomAll: () => void
   clearPlants: () => void
   setVaseCount: (count: number) => void
+  moveVase: (id: string, x: number, z: number) => void
 }
 
 function fresh(count = 7): Data {
@@ -193,6 +194,10 @@ export const useStore = create<State>((set, get) => ({
       selectedVaseId: null,
     })),
   clearPlants: () => set({ plants: [], selectedPlantId: null }),
+  moveVase: (id, x, z) =>
+    set((state) => ({
+      vases: state.vases.map((vase) => (vase.id === id ? { ...vase, home: [x, z] } : vase)),
+    })),
   setVaseCount: (count) => {
     disposeVaseArt()
     disposeVaseGeometries()

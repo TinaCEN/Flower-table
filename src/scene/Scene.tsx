@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { ContactShadows, OrbitControls } from '@react-three/drei'
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { toast } from 'sonner'
-import { Color, DoubleSide, Plane, PlaneGeometry, Vector2, Vector3, type Group, type Mesh } from 'three'
+import { Color, DoubleSide, Plane, PlaneGeometry, Raycaster, Vector2, Vector3, type Group, type Mesh } from 'three'
 import { describePlant, growthOf } from '@/lib/plants'
 import { makeClothBump, makeClothTexture } from '@/lib/textures'
 import {
@@ -15,9 +15,66 @@ import { collarOf, metricsFor } from '@/lib/vases'
 import { pushGust, stepBreeze, windAt } from '@/scene/breeze'
 import { CLOTH_DEPTH, CLOTH_SEG_X, CLOTH_SEG_Z, CLOTH_WIDTH, createCloth } from '@/scene/clothSim'
 import { nudgeVase, poseOf, stepPhysics, syncBodies, warmAudio } from '@/scene/physics'
+import { petalMaterial } from '@/scene/paint'
 import { buildBouquet } from '@/scene/plantGeometry'
 import { useStore } from '@/store'
 import type { Plant, Vase } from '@/types'
+
+function useSlideVase(vase: Vase) {
+  const { camera, gl } = useThree()
+  const holdOrbit = useHoldOrbit()
+  const raycaster = useMemo(() => new Raycaster(), [])
+  const plane = useMemo(() => new Plane(new Vector3(0, 1, 0), -0.045), [])
+  const hit = useRef(new Vector3())
+  const grab = useRef({ x: 0, z: 0 })
+  const start = useRef({ x: 0, y: 0 })
+
+  return (point: Vector3, clientX: number, clientY: number) => {
+    grab.current = { x: point.x - vase.home[0], z: point.z - vase.home[1] }
+    start.current = { x: clientX, y: clientY }
+    let sliding = false
+    holdOrbit()
+    document.body.style.cursor = 'grabbing'
+    const move = (ev: PointerEvent) => {
+      if (Math.hypot(ev.clientX - start.current.x, ev.clientY - start.current.y) < 7) return
+      sliding = true
+      const rect = gl.domElement.getBoundingClientRect()
+      const ndc = new Vector2(
+        ((ev.clientX - rect.left) / rect.width) * 2 - 1,
+        -((ev.clientY - rect.top) / rect.height) * 2 + 1,
+      )
+      raycaster.setFromCamera(ndc, camera)
+      if (!raycaster.ray.intersectPlane(plane, hit.current)) return
+      let x = hit.current.x - grab.current.x
+      let z = hit.current.z - grab.current.z
+      const others = useStore.getState().vases
+      for (let pass = 0; pass < 2; pass++) {
+        for (const other of others) {
+          if (other.id === vase.id) continue
+          const dx = x - other.home[0]
+          const dz = z - other.home[1]
+          const gap = (vase.footprint + other.footprint) * 0.72 + 0.05
+          const dist = Math.hypot(dx, dz)
+          if (dist >= gap || dist < 0.0001) continue
+          const push = (gap - dist) / dist
+          x += dx * push
+          z += dz * push
+        }
+      }
+      useStore.getState().moveVase(vase.id, Math.max(-1.55, Math.min(1.55, x)), Math.max(-1.08, Math.min(1.08, z)))
+    }
+    const end = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', end)
+      window.removeEventListener('pointercancel', end)
+      document.body.style.cursor = 'grab'
+      if (!sliding) nudgeVase(vase.id)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', end)
+    window.addEventListener('pointercancel', end)
+  }
+}
 
 function useHoldOrbit() {
   const controls = useThree((state) => state.controls) as { enabled?: boolean } | null
@@ -230,10 +287,11 @@ function radiusAt(pts: Vector2[], y: number) {
   return best
 }
 
-function Bouquet({ plant, mouthR, home }: { plant: Plant; mouthR: number; home: [number, number] }) {
+function Bouquet({ plant, mouthR, home, vase }: { plant: Plant; mouthR: number; home: [number, number]; vase: Vase }) {
   const ref = useRef<Group>(null)
   const lean = useRef({ x: 0, z: 0 })
   const holdOrbit = useHoldOrbit()
+  const slide = useSlideVase(vase)
   const geometry = useMemo(() => buildBouquet(plant, mouthR), [plant, mouthR])
   useEffect(() => () => geometry.dispose(), [geometry])
   useFrame(({ clock }) => {
@@ -252,16 +310,19 @@ function Bouquet({ plant, mouthR, home }: { plant: Plant; mouthR: number; home: 
     <group ref={ref} position={[0, 0, 0]}>
       <mesh
         geometry={geometry}
+        material={petalMaterial}
         onPointerDown={(event) => {
           event.stopPropagation()
           warmAudio()
+          if (useStore.getState().selectedVaseId === vase.id) {
+            slide(event.point, event.nativeEvent.clientX, event.nativeEvent.clientY)
+            return
+          }
           nudgeVase(plant.vaseId)
           useStore.getState().selectPlant(plant.id)
           holdOrbit()
         }}
-      >
-        <meshStandardMaterial vertexColors roughness={0.55} />
-      </mesh>
+      />
       <Spark plant={plant} />
     </group>
   )
@@ -303,6 +364,7 @@ function VaseMesh({ vase }: { vase: Vase }) {
   const plant = useStore((state) => state.plants.find((item) => item.vaseId === vase.id))
   const selected = useStore((state) => state.selectedVaseId === vase.id)
   const holdOrbit = useHoldOrbit()
+  const slide = useSlideVase(vase)
 
   useFrame(() => {
     const node = ref.current
@@ -332,7 +394,7 @@ function VaseMesh({ vase }: { vase: Vase }) {
         rotation={[0, vase.yaw, 0]}
         onPointerOver={(event) => {
           event.stopPropagation()
-          document.body.style.cursor = 'crosshair'
+          document.body.style.cursor = selected ? 'grab' : 'crosshair'
         }}
         onPointerOut={() => {
           document.body.style.cursor = ''
@@ -340,6 +402,11 @@ function VaseMesh({ vase }: { vase: Vase }) {
         onPointerDown={(event) => {
           event.stopPropagation()
           warmAudio()
+          const already = useStore.getState().selectedVaseId === vase.id
+          if (already && (plant || event.object !== shell.current)) {
+            slide(event.point, event.nativeEvent.clientX, event.nativeEvent.clientY)
+            return
+          }
           nudgeVase(vase.id)
           useStore.getState().selectVase(vase.id)
           if (event.object !== shell.current) {
@@ -388,7 +455,7 @@ function VaseMesh({ vase }: { vase: Vase }) {
         </group>
         {plant && (
           <group position={[0, metrics.mouthY - 0.03, 0]}>
-            <Bouquet plant={plant} mouthR={metrics.mouthR} home={vase.home} />
+            <Bouquet plant={plant} mouthR={metrics.mouthR} home={vase.home} vase={vase} />
           </group>
         )}
         {selected && (

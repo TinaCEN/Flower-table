@@ -5,10 +5,10 @@ A little table, seen from above. Clay jars sit on a cloth you can restyle. Tap a
 ## How to play
 
 - Drag to turn the view. Scroll to come closer.
-- Tap a jar. Its mouth leans, and often clinks against a neighbor. The base stays put.
+- Tap a jar. Its mouth leans, and often clinks against a neighbor. The base stays put until you select the jar and drag it to a new spot.
 - Drag the cloth to tug a hem. It hangs, and a breeze keeps the edge moving. Sweep the cursor across the flowers and they lean with it.
 - On an **empty** jar, hold and draw a line. Let go and something grows: daisy, tulip, ranunculus, anthurium, gerbera, cosmos, grass, succulent, or foliage, in soil or in water.
-- Tap a bunch and the page on the right can change its kind, colors, count, height, and spread.
+- Tap a bunch and the page on the right can change its kind, colors, count, height, and spread. Drag a selected jar, or its flowers, to move it across the cloth.
 - Tap the cloth. Patterns and colors float up: stripes, gingham, dots, waves, or checks.
 - “Let the table bloom” plants every empty jar. “6 / 7 / 8” sets out a new table.
 
