@@ -211,6 +211,10 @@ body {
   background: #fff3e4;
 }
 
+.jar-panel .paper-button {
+  font-size: 0.96rem;
+}
+
 .panel-scroll {
   scrollbar-width: thin;
   scrollbar-color: #e4cfc0 transparent;

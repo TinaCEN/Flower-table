@@ -6,7 +6,7 @@ function paintBoard(ctx: CanvasRenderingContext2D, width: number, height: number
   ctx.fillStyle = '#fffdfb'
   ctx.fillRect(0, 0, width, height)
   ctx.fillStyle = '#c4a36a'
-  ctx.font = '15px "Patrick Hand", cursive'
+  ctx.font = '12px "Patrick Hand", cursive'
   ctx.textAlign = 'center'
   ctx.fillText('draw a petal', width / 2, height - 8)
 }
@@ -71,13 +71,13 @@ export function SketchPad({ vaseId }: { vaseId: string }) {
   return (
     <div className="space-y-2">
       <div className="flex items-baseline justify-between px-1">
-        <p className="text-lg leading-none text-[#7a3044]">Sketchpad</p>
-        <p className="text-base leading-none text-[#c48996]">petal shape</p>
+        <p className="text-[0.9rem] leading-none text-[#7a3044]">Sketchpad</p>
+        <p className="text-[0.8rem] leading-none text-[#c48996]">petal shape</p>
       </div>
       <canvas
         ref={canvasRef}
         aria-label="Sketch a plant"
-        className="h-[8.4rem] w-full touch-none rounded-[0.4rem] bg-[#fffdfb] shadow-[inset_0_0_0_1px_#e6d3b4] md:h-[10.8rem]"
+        className="h-[6.4rem] w-full touch-none rounded-[0.4rem] bg-[#fffdfb] shadow-[inset_0_0_0_1px_#e6d3b4] md:h-[7.6rem]"
         onPointerDown={(event) => {
           event.currentTarget.setPointerCapture(event.pointerId)
           drawing.current = true

@@ -86,7 +86,7 @@ function Swatches({ colors, value, onPick }: { colors: readonly string[]; value:
 function Field({ label, value, children }: { label: string; value: string; children: ReactNode }) {
   return (
     <label className="block space-y-2">
-      <span className="flex items-center justify-between text-base text-[#9a6572]">
+      <span className="flex items-center justify-between text-[0.8rem] text-[#9a6572]">
         {label}
         <span className="text-[#6d2e40]">{value}</span>
       </span>
@@ -122,7 +122,7 @@ function PlantEditor({ plant }: { plant: Plant }) {
             key={kind}
             type="button"
             onClick={() => patch({ kind })}
-            className="rounded-[0.35rem] px-3 py-1 text-left text-lg leading-none transition"
+            className="rounded-[0.35rem] px-3 py-1 text-left text-[0.9rem] leading-none transition"
             style={{
               background: plant.kind === kind ? plant.petal : '#fffaf2',
               color: plant.kind === kind ? inkOn(plant.petal) : '#7a3044',
@@ -140,7 +140,7 @@ function PlantEditor({ plant }: { plant: Plant }) {
             key={medium}
             type="button"
             onClick={() => patch({ medium })}
-            className="flex-1 rounded-[0.35rem] px-3 pt-1.5 pb-2 text-xl leading-none"
+            className="flex-1 rounded-[0.35rem] px-3 pt-1.5 pb-2 text-base leading-none"
             style={{
               background: plant.medium === medium ? '#7a3044' : '#fffaf2',
               color: plant.medium === medium ? '#fbf6ec' : '#7a3044',
@@ -153,7 +153,7 @@ function PlantEditor({ plant }: { plant: Plant }) {
       </div>
 
       <div className="space-y-2">
-        <p className="text-base text-[#9a6572]">Petals</p>
+        <p className="text-[0.8rem] text-[#9a6572]">Petals</p>
         <Swatches
           colors={FLOWER_COLORS}
           value={plant.petal}
@@ -162,10 +162,10 @@ function PlantEditor({ plant }: { plant: Plant }) {
       </div>
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <p className="text-base text-[#9a6572]">Second petal</p>
+          <p className="text-[0.8rem] text-[#9a6572]">Second petal</p>
           <button
             type="button"
-            className="text-lg leading-none text-[#7a3044] underline decoration-[#e7b7c4] underline-offset-4"
+            className="text-[0.9rem] leading-none text-[#7a3044] underline decoration-[#e7b7c4] underline-offset-4"
             onClick={() => patch({ petalAlt: plant.petal === plant.petalAlt ? shiftHue(plant.petal, 32) : plant.petal })}
           >
             {plant.petal === plant.petalAlt ? 'Split the color' : 'One color'}
@@ -174,11 +174,11 @@ function PlantEditor({ plant }: { plant: Plant }) {
         <Swatches colors={FLOWER_COLORS} value={plant.petalAlt} onPick={(color) => patch({ petalAlt: color })} />
       </div>
       <div className="space-y-2">
-        <p className="text-base text-[#9a6572]">Center</p>
+        <p className="text-[0.8rem] text-[#9a6572]">Center</p>
         <Swatches colors={CENTER_COLORS} value={plant.center} onPick={(color) => patch({ center: color })} />
       </div>
       <div className="space-y-2">
-        <p className="text-base text-[#9a6572]">Stem and leaves</p>
+        <p className="text-[0.8rem] text-[#9a6572]">Stem and leaves</p>
         <Swatches colors={[...STEM_COLORS, ...SUCCULENT_COLORS]} value={plant.stem} onPick={(color) => patch({ stem: color })} />
       </div>
 
@@ -376,17 +376,17 @@ export function Hud() {
       )}
 
       {vase && (
-        <aside className="rise-in paper-card pointer-events-auto absolute inset-x-0 bottom-0 z-20 flex max-h-[40.8vh] flex-col rounded-t-[0.55rem] md:inset-x-auto md:top-24 md:right-4 md:bottom-auto md:h-[calc(60vh-4.2rem)] md:w-[14.4rem] md:max-h-none md:rounded-[0.55rem]">
+        <aside className="jar-panel rise-in paper-card pointer-events-auto absolute inset-x-0 bottom-0 z-20 flex max-h-[40.8vh] flex-col overflow-hidden rounded-t-[0.55rem] md:inset-x-auto md:top-24 md:right-4 md:bottom-auto md:h-[calc(60vh-4.2rem)] md:w-[14.4rem] md:max-h-none md:rounded-[0.55rem]">
           <div className="flex items-start justify-between gap-3 px-5 pt-4 pb-2">
             <div>
-              <p className="text-lg leading-none text-[#c48996]">{plant ? KIND_META[plant.kind].hint : 'an empty jar'}</p>
-              <h2 className="text-3xl leading-none text-[#7a3044]">{plant ? KIND_META[plant.kind].name : vaseTitle(vase)}</h2>
+              <p className="text-[0.9rem] leading-none text-[#c48996]">{plant ? KIND_META[plant.kind].hint : 'an empty jar'}</p>
+              <h2 className="text-2xl leading-none text-[#7a3044]">{plant ? KIND_META[plant.kind].name : vaseTitle(vase)}</h2>
             </div>
             <button
               type="button"
               aria-label="Close"
               onClick={clearSelection}
-              className="rounded-[0.35rem] bg-[#fffaf2] px-3 pt-1 pb-1.5 text-lg leading-none text-[#7a3044] shadow-sm"
+              className="rounded-[0.35rem] bg-[#fffaf2] px-3 pt-1 pb-1.5 text-[0.9rem] leading-none text-[#7a3044] shadow-sm"
             >
               Close
             </button>
@@ -394,11 +394,11 @@ export function Hud() {
           <div className="px-5 pb-3">
             <SketchPad vaseId={vase.id} />
           </div>
-          <div className="panel-scroll flex-1 space-y-4 overflow-y-auto px-5 pb-5">
+          <div className="panel-scroll min-h-0 flex-1 space-y-4 overflow-y-auto px-5 pb-5">
             {plant ? (
               <PlantEditor plant={plant} />
             ) : (
-              <div className="rounded-[0.4rem] bg-[#fffdfb] px-3 py-3 text-lg leading-snug text-[#8a5360] shadow-[inset_0_0_0_1px_#eadcc4]">
+              <div className="rounded-[0.4rem] bg-[#fffdfb] px-3 py-3 text-[0.9rem] leading-snug text-[#8a5360] shadow-[inset_0_0_0_1px_#eadcc4]">
                 This {vaseTitle(vase).toLowerCase()} is selected. Draw a petal. The stems grow on their own, and every flower uses that shape.
               </div>
             )}
