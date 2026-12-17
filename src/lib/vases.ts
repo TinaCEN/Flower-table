@@ -6,21 +6,21 @@ import type { Vase, VasePattern, VaseShape } from '@/types'
 export const VASE_SHAPES: VaseShape[] = ['belly', 'bottle', 'bowl', 'tube', 'urn', 'bud', 'pitcher', 'cup']
 
 export const SHAPE_NAME: Record<VaseShape, string> = {
-  belly: '圆肚瓶',
-  bottle: '细瓶颈',
-  bowl: '大口碗',
-  tube: '直筒',
-  urn: '高瓮',
-  bud: '小圆罐',
-  pitcher: '带把壶',
-  cup: '矮杯',
+  belly: 'Belly jar',
+  bottle: 'Narrow bottle',
+  bowl: 'Wide bowl',
+  tube: 'Straight vase',
+  urn: 'Tall urn',
+  bud: 'Little jar',
+  pitcher: 'Pitcher',
+  cup: 'Short cup',
 }
 
 const PATTERNS: VasePattern[] = ['solid', 'stripes', 'dots', 'grid', 'sprinkles', 'waves', 'checker', 'blush']
 
 export function vaseTitle(vase: Vase) {
   const name = SHAPE_NAME[vase.shape]
-  if (vase.squish > 1) return `方${name}`
+  if (vase.squish > 1) return `Square ${name.toLowerCase()}`
   return name
 }
 

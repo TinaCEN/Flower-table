@@ -3,15 +3,15 @@ import { intRange, mulberry32, pick, randSeed, range } from '@/lib/random'
 import type { Medium, Plant, PlantKind } from '@/types'
 
 export const KIND_META: Record<PlantKind, { name: string; hint: string }> = {
-  daisy: { name: '雏菊', hint: '一轮小太阳' },
-  tulip: { name: '郁金香', hint: '含着的花杯' },
-  ranunculus: { name: '毛茛', hint: '层层叠叠' },
-  anthurium: { name: '红掌', hint: '一片心形' },
-  gerbera: { name: '非洲菊', hint: '又大又圆' },
-  cosmos: { name: '波斯菊', hint: '细细的花瓣' },
-  grass: { name: '野草', hint: '一丛青草' },
-  succulent: { name: '多肉', hint: '胖胖的莲座' },
-  foliage: { name: '观叶', hint: '大大的叶子' },
+  daisy: { name: 'Daisy', hint: 'a little sun' },
+  tulip: { name: 'Tulip', hint: 'a closed cup' },
+  ranunculus: { name: 'Ranunculus', hint: 'petal on petal' },
+  anthurium: { name: 'Anthurium', hint: 'a heart leaf' },
+  gerbera: { name: 'Gerbera', hint: 'big and round' },
+  cosmos: { name: 'Cosmos', hint: 'fine petals' },
+  grass: { name: 'Grass', hint: 'a green tuft' },
+  succulent: { name: 'Succulent', hint: 'a plump rosette' },
+  foliage: { name: 'Foliage', hint: 'broad leaves' },
 }
 
 export const KIND_ORDER: PlantKind[] = [
@@ -60,15 +60,15 @@ export function countRange(kind: PlantKind): [number, number] {
 }
 
 export function countLabel(kind: PlantKind) {
-  if (kind === 'grass') return '丛密'
-  if (kind === 'succulent') return '莲座'
-  if (kind === 'foliage') return '叶子'
-  return '朵数'
+  if (kind === 'grass') return 'Tufts'
+  if (kind === 'succulent') return 'Rosettes'
+  if (kind === 'foliage') return 'Leaves'
+  return 'Blooms'
 }
 
 export function describePlant(plant: Plant) {
-  const name = KIND_META[plant.kind].name
-  return plant.medium === 'water' ? `水里抽出一束${name}` : `土里冒出一束${name}`
+  const name = KIND_META[plant.kind].name.toLowerCase()
+  return plant.medium === 'water' ? `A ${name} grown in water` : `A ${name} grown in soil`
 }
 
 export function sprout(vaseId: string, seed = randSeed()): Plant {

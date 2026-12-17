@@ -7,7 +7,7 @@ function canvas(size: number) {
   el.width = size
   el.height = size
   const ctx = el.getContext('2d')
-  if (!ctx) throw new Error('无法创建画布')
+  if (!ctx) throw new Error('Could not create a canvas')
   return { el, ctx }
 }
 

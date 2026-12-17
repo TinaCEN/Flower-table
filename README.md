@@ -1,23 +1,23 @@
-# 花桌
+# Meadow Table
 
-一张可以俯看的小桌子。桌上是陶土花瓶，你可以换桌布、点罐子让它们互相碰一碰，再在瓶身上画一笔，撒下一颗随机的种子。
+A little table, seen from above. Clay jars sit on a cloth you can restyle. Tap a jar and its mouth wobbles into the next one. Draw on an empty jar and a seed grows into a random plant.
 
-## 怎么玩
+## How to play
 
-- 拖动画面可以转一转视角，滚轮拉近。
-- 点一只花瓶，它会晃，并常常去撞旁边的罐子。
-- 在**空**瓶身上按住拖动，画一条手绘的线。松手后长出一束随机的花：雏菊、郁金香、毛茛、红掌、非洲菊、波斯菊、野草、多肉或观叶，土培或水培都有可能。
-- 点开花束，右侧可以改种类、颜色、朵数、高低和疏密。
-- 桌布可以换成条纹、格纹、波点、波浪或棋盘，再配不同的颜色。
-- 「让桌子开花」会给每一只空瓶都种上花。「6 / 7 / 8」会换一桌新罐子。
+- Drag to turn the view. Scroll to come closer.
+- Tap a jar. Its mouth leans, and often clinks against a neighbor. The base stays put.
+- On an **empty** jar, hold and draw a line. Let go and something grows: daisy, tulip, ranunculus, anthurium, gerbera, cosmos, grass, succulent, or foliage, in soil or in water.
+- Tap a bunch and the page on the right can change its kind, colors, count, height, and spread.
+- Tap the cloth. Patterns and colors float up: stripes, gingham, dots, waves, or checks.
+- “Let the table bloom” plants every empty jar. “6 / 7 / 8” sets out a new table.
 
-花瓶、涂鸦和桌布会记在浏览器本地，刷新还在。
+Jars, doodles, and the cloth are remembered in the browser.
 
-## 本地运行
+## Run it locally
 
 ```bash
 npm install
 npm run dev
 ```
 
-开发服务器默认开在 `127.0.0.1:5287`。
+The dev server listens on `127.0.0.1:5287`.

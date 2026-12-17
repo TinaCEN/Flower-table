@@ -41,21 +41,21 @@ export const BODY_COLORS = ['#fbf4ea', '#ffffff', '#ffe3ea', '#fff1c4', '#dff6e8
 export type ClothPattern = 'stripes' | 'gingham' | 'dots' | 'waves' | 'checker'
 
 export const CLOTH_PATTERNS: { id: ClothPattern; name: string }[] = [
-  { id: 'stripes', name: '条纹' },
-  { id: 'gingham', name: '格纹' },
-  { id: 'dots', name: '波点' },
-  { id: 'waves', name: '波浪' },
-  { id: 'checker', name: '棋盘' },
+  { id: 'stripes', name: 'Stripes' },
+  { id: 'gingham', name: 'Gingham' },
+  { id: 'dots', name: 'Dots' },
+  { id: 'waves', name: 'Waves' },
+  { id: 'checker', name: 'Checks' },
 ]
 
 export const CLOTH_COLORS = [
-  { id: 'blue', name: '蓝白', color: '#4a86e8' },
-  { id: 'red', name: '番茄红', color: '#f0443a' },
-  { id: 'purple', name: '葡萄紫', color: '#9a6bff' },
-  { id: 'pink', name: '草莓粉', color: '#ff6fae' },
-  { id: 'orange', name: '橘子橙', color: '#ff8a2a' },
-  { id: 'yellow', name: '柠檬黄', color: '#ffc21a' },
-  { id: 'green', name: '薄荷绿', color: '#35c18a' },
+  { id: 'blue', name: 'Blue', color: '#4a86e8' },
+  { id: 'red', name: 'Tomato', color: '#f0443a' },
+  { id: 'purple', name: 'Grape', color: '#9a6bff' },
+  { id: 'pink', name: 'Berry', color: '#ff6fae' },
+  { id: 'orange', name: 'Orange', color: '#ff8a2a' },
+  { id: 'yellow', name: 'Lemon', color: '#ffc21a' },
+  { id: 'green', name: 'Mint', color: '#35c18a' },
 ] as const
 
 const tmp = new Color()
@@ -73,7 +73,7 @@ export function mix(a: string, b: string, t: number): string {
 
 export function backgroundFor(clothColor: string) {
   return {
-    from: mix(clothColor, '#fff8ef', 0.86),
-    to: mix(clothColor, '#ffe9dc', 0.72),
+    from: mix(clothColor, '#f7f1e4', 0.9),
+    to: mix(clothColor, '#f0e0d0', 0.8),
   }
 }

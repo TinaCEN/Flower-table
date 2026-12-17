@@ -13,6 +13,7 @@ export default function App() {
       className="relative h-full w-full overflow-hidden"
       style={{ background: `radial-gradient(980px 720px at 50% 24%, ${background.from}, ${background.to})` }}
     >
+      <div className="page-grain pointer-events-none absolute inset-0" />
       <Scene />
       <Hud />
       <Toaster position="top-center" />

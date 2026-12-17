@@ -17,6 +17,17 @@ import { vaseTitle } from '@/lib/vases'
 import { useStore } from '@/store'
 import type { Plant } from '@/types'
 
+function Doodles() {
+  return (
+    <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 320 120" preserveAspectRatio="xMidYMid slice" aria-hidden>
+      <path d="M28 18c8-10 18-8 18 2s-12 10-18 4 2-12 0-6z" fill="none" stroke="#d9899a" strokeWidth="1.2" />
+      <path d="M286 22c6 8 16 8 18-1" fill="none" stroke="#c4a36a" strokeWidth="1.2" strokeLinecap="round" />
+      <path d="M300 96c-7 2-10 8-6 12 6-1 10-6 6-12z" fill="#e7b7c4" opacity="0.85" />
+      <circle cx="292" cy="28" r="1.4" fill="#7a3044" />
+    </svg>
+  )
+}
+
 function patternPreview(pattern: ClothPattern, color: string): CSSProperties {
   const paper = '#fffaf3'
   if (pattern === 'stripes') {
@@ -74,9 +85,9 @@ function Swatches({ colors, value, onPick }: { colors: readonly string[]; value:
 function Field({ label, value, children }: { label: string; value: string; children: ReactNode }) {
   return (
     <label className="block space-y-2">
-      <span className="flex items-center justify-between text-xs text-stone-500">
+      <span className="flex items-center justify-between text-base text-[#9a6572]">
         {label}
-        <span className="tabular-nums text-stone-700">{value}</span>
+        <span className="text-[#6d2e40]">{value}</span>
       </span>
       {children}
     </label>
@@ -104,21 +115,20 @@ function PlantEditor({ plant }: { plant: Plant }) {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-3 gap-1.5">
+      <div className="flex flex-wrap gap-1.5">
         {KIND_ORDER.map((kind) => (
           <button
             key={kind}
             type="button"
             onClick={() => patch({ kind })}
-            className="rounded-xl px-2 py-1.5 text-left text-xs transition"
+            className="rounded-full px-3 py-1 text-left text-lg leading-none transition"
             style={{
-              background: plant.kind === kind ? plant.petal : '#fff',
-              color: plant.kind === kind ? inkOn(plant.petal) : '#44403c',
-              boxShadow: 'inset 0 0 0 1px rgba(80,50,30,0.08)',
+              background: plant.kind === kind ? plant.petal : '#fffaf2',
+              color: plant.kind === kind ? inkOn(plant.petal) : '#7a3044',
+              boxShadow: 'inset 0 0 0 1px rgba(122,48,68,0.18)',
             }}
           >
-            <span className="block font-medium">{KIND_META[kind].name}</span>
-            <span className="block opacity-70">{KIND_META[kind].hint}</span>
+            {KIND_META[kind].name}
           </button>
         ))}
       </div>
@@ -129,19 +139,20 @@ function PlantEditor({ plant }: { plant: Plant }) {
             key={medium}
             type="button"
             onClick={() => patch({ medium })}
-            className="flex-1 rounded-full px-3 py-1.5 text-sm"
+            className="flex-1 rounded-full px-3 pt-1.5 pb-2 text-xl leading-none"
             style={{
-              background: plant.medium === medium ? '#1f1a17' : '#fff',
-              color: plant.medium === medium ? '#fffaf3' : '#44403c',
+              background: plant.medium === medium ? '#7a3044' : '#fffaf2',
+              color: plant.medium === medium ? '#fbf6ec' : '#7a3044',
+              boxShadow: 'inset 0 0 0 1px rgba(122,48,68,0.2)',
             }}
           >
-            {medium === 'soil' ? '土培' : '水培'}
+            {medium === 'soil' ? 'Soil' : 'Water'}
           </button>
         ))}
       </div>
 
       <div className="space-y-2">
-        <p className="text-xs text-stone-500">花朵</p>
+        <p className="text-base text-[#9a6572]">Petals</p>
         <Swatches
           colors={FLOWER_COLORS}
           value={plant.petal}
@@ -150,56 +161,56 @@ function PlantEditor({ plant }: { plant: Plant }) {
       </div>
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <p className="text-xs text-stone-500">另一瓣</p>
+          <p className="text-base text-[#9a6572]">Second petal</p>
           <button
             type="button"
-            className="text-xs text-stone-600 underline-offset-2 hover:underline"
+            className="text-lg leading-none text-[#7a3044] underline decoration-[#e7b7c4] underline-offset-4"
             onClick={() => patch({ petalAlt: plant.petal === plant.petalAlt ? shiftHue(plant.petal, 32) : plant.petal })}
           >
-            {plant.petal === plant.petalAlt ? '拆成双色' : '收成单色'}
+            {plant.petal === plant.petalAlt ? 'Split the color' : 'One color'}
           </button>
         </div>
         <Swatches colors={FLOWER_COLORS} value={plant.petalAlt} onPick={(color) => patch({ petalAlt: color })} />
       </div>
       <div className="space-y-2">
-        <p className="text-xs text-stone-500">花心</p>
+        <p className="text-base text-[#9a6572]">Center</p>
         <Swatches colors={CENTER_COLORS} value={plant.center} onPick={(color) => patch({ center: color })} />
       </div>
       <div className="space-y-2">
-        <p className="text-xs text-stone-500">茎叶</p>
+        <p className="text-base text-[#9a6572]">Stem and leaves</p>
         <Swatches colors={[...STEM_COLORS, ...SUCCULENT_COLORS]} value={plant.stem} onPick={(color) => patch({ stem: color })} />
       </div>
 
       <Field label={countLabel(plant.kind)} value={`${plant.count}`}>
         <Slider min={min} max={max} step={1} value={[plant.count]} onValueChange={(value) => patch({ count: numberOf(value) })} />
       </Field>
-      <Field label="高低" value={plant.height.toFixed(2)}>
+      <Field label="Height" value={plant.height.toFixed(2)}>
         <Slider min={0.35} max={1.75} step={0.01} value={[plant.height]} onValueChange={(value) => patch({ height: numberOf(value) })} />
       </Field>
-      <Field label="舒展" value={plant.spread.toFixed(2)}>
+      <Field label="Spread" value={plant.spread.toFixed(2)}>
         <Slider min={0.45} max={1.75} step={0.01} value={[plant.spread]} onValueChange={(value) => patch({ spread: numberOf(value) })} />
       </Field>
 
       <div className="flex gap-2 pt-1">
-        <Button
+          <Button
           variant="outline"
-          className="flex-1 bg-white"
+          className="paper-button flex-1"
           onClick={() => {
             const next = reroll(plant.vaseId)
-            toast(`换成了${KIND_META[next.kind].name}`)
+            toast(`Now a ${KIND_META[next.kind].name.toLowerCase()}`)
           }}
         >
-          换一束随机的
+          Another bunch
         </Button>
         <Button
           variant="outline"
-          className="bg-white"
+          className="paper-button"
           onClick={() => {
             removePlant(plant.id)
-            toast('这束花拔掉了')
+            toast('This bunch is pulled')
           }}
         >
-          拔掉
+          Pull it out
         </Button>
       </div>
     </div>
@@ -233,34 +244,35 @@ export function Hud() {
   }, [clearSelection])
 
   return (
-    <div className="pointer-events-none absolute inset-0 z-10 select-none">
+    <div className="pointer-events-none absolute inset-0 z-10 font-sans text-[#6d2e40] select-none">
       <header className="flex flex-col gap-2 p-3 sm:flex-row sm:items-start sm:justify-between sm:gap-3 sm:p-5">
-        <div className="pointer-events-auto w-full rounded-3xl bg-[#fffaf4]/90 px-4 py-3 shadow-lg backdrop-blur-md sm:w-auto sm:max-w-md">
-          <p className="text-xs tracking-[0.22em] text-stone-400">MEADOW TABLE</p>
-          <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-stone-600 sm:line-clamp-none">
+        <div className="paper-card pointer-events-auto relative w-full overflow-hidden rounded-[1.6rem] px-5 py-4 sm:w-auto sm:max-w-md">
+          <Doodles />
+          <h1 className="text-[2.15rem] leading-none text-[#7a3044]">Meadow Table</h1>
+          <p className="mt-2 line-clamp-3 text-lg leading-snug text-[#8a5360] sm:line-clamp-none">
             {vase && !plant
-              ? '按住，在瓶身上画一笔。松手就撒下一颗种子，长出来的花是随机的。'
+              ? 'Draw a line on the clay. Let go, and a seed decides the flower.'
               : plant
-                ? '这束花可以在右边改颜色、朵数和高低。再在瓶上画画，只会留下涂鸦。'
-                : '点桌布，可以换花纹和颜色。点一只罐子，瓶口会摇，碰到旁边的瓶口会叮一声。空瓶子上画一笔，就会长出花。'}
+                ? 'Change this bunch on the right. Draw again and it only leaves a doodle.'
+                : 'Tap the cloth for patterns and colors. Tap a jar and its mouth wobbles, with a little clink. Draw on an empty jar and a seed will grow.'}
           </p>
         </div>
         <div className="pointer-events-auto flex flex-wrap items-center gap-2 sm:justify-end">
-          <div className="flex rounded-full bg-[#fffaf4]/90 p-1 shadow-lg backdrop-blur-md">
+          <div className="paper-card flex rounded-full p-1">
             {[6, 7, 8].map((count) => (
               <button
                 key={count}
                 type="button"
-                aria-label={`${count} 个花瓶`}
+                aria-label={`${count} jars`}
                 onClick={() => {
                   if (count === vaseCount) return
                   setVaseCount(count)
-                  toast(`换成 ${count} 只新罐子了`)
+                  toast(`${count} new jars`)
                 }}
-                className="size-8 rounded-full text-sm"
+                className="size-9 rounded-full text-xl leading-none"
                 style={{
-                  background: count === vaseCount ? '#1f1a17' : 'transparent',
-                  color: count === vaseCount ? '#fffaf3' : '#44403c',
+                  background: count === vaseCount ? '#7a3044' : 'transparent',
+                  color: count === vaseCount ? '#fbf6ec' : '#7a3044',
                 }}
               >
                 {count}
@@ -268,33 +280,33 @@ export function Hud() {
             ))}
           </div>
           <Button
-            className="shadow-lg"
+            className="ink-button"
             onClick={() => {
               bloomAll()
-              toast('一整桌都开花了')
+              toast('The whole table is in bloom')
             }}
           >
-            让桌子开花
+            Let the table bloom
           </Button>
           <Button
             variant="outline"
-            className="bg-[#fffaf4]/90 shadow-lg"
+            className="paper-button"
             disabled={plants === 0}
             onClick={() => {
               clearPlants()
-              toast('花清掉了，罐子上的涂鸦还在')
+              toast('The flowers are gone. The doodles stayed.')
             }}
           >
-            清空花朵
+            Clear the flowers
           </Button>
         </div>
       </header>
 
       {clothOpen && (
         <div className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center px-3">
-          <div className="cloth-in pointer-events-auto w-full max-w-4xl rounded-3xl bg-[#fffaf4]/92 p-3 shadow-lg backdrop-blur-md">
+          <div className="cloth-in paper-card pointer-events-auto w-full max-w-4xl rounded-[1.6rem] p-4">
             <div className="mb-2 px-1">
-              <p className="text-sm font-medium text-stone-800">桌布</p>
+              <p className="text-2xl leading-none text-[#7a3044]">Tablecloth</p>
             </div>
             <div className="flex flex-wrap items-end gap-2">
               {CLOTH_PATTERNS.map((pattern) => (
@@ -308,25 +320,25 @@ export function Hud() {
                     className="block h-12 w-16 rounded-2xl shadow-sm"
                     style={{
                       ...patternPreview(pattern.id, clothColor),
-                      outline: clothPattern === pattern.id ? '2px solid #1f1a17' : '2px solid transparent',
+                      outline: clothPattern === pattern.id ? '2px solid #7a3044' : '2px solid transparent',
                       outlineOffset: 2,
                     }}
                   />
-                  <span className="mt-1 block text-center text-xs text-stone-600">{pattern.name}</span>
+                  <span className="mt-1 block text-center text-lg leading-none text-[#8a5360]">{pattern.name}</span>
                 </button>
               ))}
-              <span className="mx-1 hidden h-12 w-px shrink-0 bg-stone-200 sm:block" />
+              <span className="mx-1 hidden h-12 w-px shrink-0 bg-[#e4d0a4] sm:block" />
               {CLOTH_COLORS.map((swatch) => (
                 <button key={swatch.id} type="button" onClick={() => setCloth(clothPattern, swatch.color)} className="shrink-0">
                   <span
                     className="block size-12 rounded-full shadow-sm"
                     style={{
                       background: swatch.color,
-                      outline: clothColor === swatch.color ? '2px solid #1f1a17' : '2px solid white',
+                      outline: clothColor === swatch.color ? '2px solid #7a3044' : '2px solid #fffaf2',
                       outlineOffset: 2,
                     }}
                   />
-                  <span className="mt-1 block text-center text-xs text-stone-600">{swatch.name}</span>
+                  <span className="mt-1 block text-center text-lg leading-none text-[#8a5360]">{swatch.name}</span>
                 </button>
               ))}
             </div>
@@ -335,39 +347,39 @@ export function Hud() {
       )}
 
       {vase && (
-        <aside className="rise-in pointer-events-auto absolute inset-x-0 bottom-0 z-20 flex max-h-[62vh] flex-col rounded-t-3xl bg-[#fffaf4]/96 shadow-2xl backdrop-blur-md md:inset-x-auto md:top-24 md:right-4 md:bottom-4 md:w-[22.5rem] md:max-h-none md:rounded-3xl">
-          <div className="flex items-start justify-between gap-3 px-4 pt-4 pb-2">
+        <aside className="rise-in paper-card pointer-events-auto absolute inset-x-0 bottom-0 z-20 flex max-h-[68vh] flex-col rounded-t-[1.6rem] md:inset-x-auto md:top-24 md:right-4 md:bottom-4 md:w-[24rem] md:max-h-none md:rounded-[1.6rem]">
+          <div className="flex items-start justify-between gap-3 px-5 pt-4 pb-2">
             <div>
-              <p className="text-xs tracking-widest text-stone-400">{plant ? KIND_META[plant.kind].hint : '空着的罐子'}</p>
-              <h2 className="text-lg font-semibold text-stone-900">{plant ? KIND_META[plant.kind].name : vaseTitle(vase)}</h2>
+              <p className="text-lg leading-none text-[#c48996]">{plant ? KIND_META[plant.kind].hint : 'an empty jar'}</p>
+              <h2 className="text-3xl leading-none text-[#7a3044]">{plant ? KIND_META[plant.kind].name : vaseTitle(vase)}</h2>
             </div>
             <button
               type="button"
-              aria-label="关闭"
+              aria-label="Close"
               onClick={clearSelection}
-              className="rounded-full bg-white px-3 py-1 text-sm text-stone-600 shadow-sm"
+              className="rounded-full bg-[#fffaf2] px-3 pt-1 pb-1.5 text-lg leading-none text-[#7a3044] shadow-sm"
             >
-              关闭
+              Close
             </button>
           </div>
-          <div className="panel-scroll flex-1 space-y-4 overflow-y-auto px-4 pb-4">
+          <div className="panel-scroll flex-1 space-y-4 overflow-y-auto px-5 pb-5">
             {plant ? (
               <PlantEditor plant={plant} />
             ) : (
-              <div className="rounded-2xl bg-white px-3 py-3 text-sm leading-relaxed text-stone-600">
-                选中了这只{vaseTitle(vase)}。在瓶身上随便画一条线，种子就会自己决定：可能是一束彩色的花，也可能是野草、多肉，或者泡在水里的叶子。
+              <div className="rounded-2xl bg-[#fffaf2]/80 px-3 py-3 text-lg leading-snug text-[#8a5360]">
+                This {vaseTitle(vase).toLowerCase()} is empty. Draw a line and the seed will choose a flower, grass, a succulent, or leaves in water.
               </div>
             )}
             <Button
               variant="outline"
-              className="w-full bg-white"
+              className="paper-button w-full"
               disabled={doodles === 0}
               onClick={() => {
                 eraseVase(vase.id)
-                toast('涂鸦擦掉了')
+                toast('Doodles wiped')
               }}
             >
-              擦掉瓶上的涂鸦{doodles > 0 ? `（${doodles}）` : ''}
+              Wipe the doodles{doodles > 0 ? ` (${doodles})` : ''}
             </Button>
           </div>
         </aside>

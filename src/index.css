@@ -1,13 +1,20 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/geist";
+
+@font-face {
+  font-family: "Cherry Poeme";
+  src: url("/fonts/cherry-pome.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-    --font-heading: var(--font-sans);
-    --font-sans: 'Geist Variable', sans-serif;
+    --font-heading: "Cherry Poeme", "Iowan Old Style", Palatino, serif;
+    --font-sans: "Cherry Poeme", "Iowan Old Style", Palatino, serif;
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -138,8 +145,69 @@ body,
 
 body {
   overflow: hidden;
-  background: #ffe4d6;
-  font-family: "Geist Variable", "PingFang SC", "Noto Sans SC", sans-serif;
+  background: #f3eadc;
+  color: #6d2e40;
+  font-family: "Cherry Poeme", "Iowan Old Style", Palatino, serif;
+}
+
+:root {
+  --paper-grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/><feColorMatrix type='matrix' values='0.22 0 0 0 0.78  0 0.16 0 0 0.7  0 0 0.1 0 0.58  0 0 0 0.55 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+}
+
+.page-grain {
+  background-image:
+    radial-gradient(rgba(110, 72, 42, 0.16) 0.6px, transparent 0.7px),
+    var(--paper-grain);
+  background-size: 4px 4px, 180px 180px;
+  mix-blend-mode: multiply;
+  opacity: 0.85;
+}
+
+.paper-card {
+  color: #6d2e40;
+  background-color: #fbf6ec;
+  background-image:
+    radial-gradient(rgba(120, 78, 48, 0.14) 0.55px, transparent 0.7px),
+    var(--paper-grain);
+  background-size: 4px 4px, 160px 160px;
+  background-blend-mode: multiply, multiply;
+  box-shadow:
+    0 16px 36px rgba(92, 42, 38, 0.12),
+    inset 0 0 0 1px #ead7aa,
+    inset 0 0 0 5px rgba(255, 250, 242, 0.72),
+    inset 0 0 0 6px rgba(184, 142, 78, 0.78);
+}
+
+.ink-button {
+  height: auto;
+  border-radius: 999px;
+  border: 1px solid #7a3044;
+  background: #7a3044;
+  color: #fbf6ec;
+  padding: 0.35rem 1.05rem 0.5rem;
+  font-size: 1.25rem;
+  line-height: 1;
+  box-shadow: none;
+}
+
+.ink-button:hover {
+  background: #642636;
+}
+
+.paper-button {
+  height: auto;
+  border-radius: 999px;
+  border: 1px solid #c4a36a;
+  background: rgba(255, 250, 242, 0.92);
+  color: #7a3044;
+  padding: 0.35rem 1.05rem 0.5rem;
+  font-size: 1.2rem;
+  line-height: 1;
+  box-shadow: none;
+}
+
+.paper-button:hover {
+  background: #fff3e4;
 }
 
 .panel-scroll {
