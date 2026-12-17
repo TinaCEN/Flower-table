@@ -291,9 +291,8 @@ export function Hud() {
       </header>
 
       <div className={`pointer-events-auto absolute left-1/2 w-[min(56rem,calc(100%-1.5rem))] -translate-x-1/2 rounded-3xl bg-[#fffaf4]/92 p-3 shadow-lg backdrop-blur-md ${vase ? 'bottom-3 max-md:hidden' : 'bottom-4'}`}>
-        <div className="mb-2 flex items-center justify-between px-1">
+        <div className="mb-2 px-1">
           <p className="text-sm font-medium text-stone-800">桌布</p>
-          <p className="text-xs text-stone-500">条纹、格子、波点，再换一种颜色</p>
         </div>
         <div className="flex flex-wrap items-end gap-2">
           {CLOTH_PATTERNS.map((pattern) => (
