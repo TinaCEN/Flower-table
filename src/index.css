@@ -1,10 +1,11 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "@fontsource/patrick-hand/latin-400.css";
 
 @font-face {
-  font-family: "Cherry Poeme";
-  src: url("/fonts/cherry-pome.ttf") format("truetype");
+  font-family: "Marceline";
+  src: url("/fonts/marceline.ttf") format("truetype");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
@@ -13,8 +14,8 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-    --font-heading: "Cherry Poeme", "Iowan Old Style", Palatino, serif;
-    --font-sans: "Cherry Poeme", "Iowan Old Style", Palatino, serif;
+    --font-heading: "Marceline", "Patrick Hand", cursive;
+    --font-sans: "Patrick Hand", "Comic Sans MS", cursive;
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -147,7 +148,7 @@ body {
   overflow: hidden;
   background: #f3eadc;
   color: #6d2e40;
-  font-family: "Cherry Poeme", "Iowan Old Style", Palatino, serif;
+  font-family: "Patrick Hand", "Comic Sans MS", cursive;
 }
 
 :root {

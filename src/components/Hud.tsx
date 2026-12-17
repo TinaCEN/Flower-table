@@ -246,9 +246,9 @@ export function Hud() {
   return (
     <div className="pointer-events-none absolute inset-0 z-10 font-sans text-[#6d2e40] select-none">
       <header className="flex flex-col gap-2 p-3 sm:flex-row sm:items-start sm:justify-between sm:gap-3 sm:p-5">
-        <div className="paper-card pointer-events-auto relative w-full overflow-hidden rounded-[1.6rem] px-5 py-4 sm:w-auto sm:max-w-md">
+        <div className="paper-card pointer-events-auto relative w-full overflow-visible rounded-[1.6rem] px-5 py-4 sm:w-auto sm:max-w-md">
           <Doodles />
-          <h1 className="text-[2.15rem] leading-none text-[#7a3044]">Meadow Table</h1>
+          <h1 className="font-heading text-[2.65rem] leading-none text-[#7a3044]">Meadow Table</h1>
           <p className="mt-2 line-clamp-3 text-lg leading-snug text-[#8a5360] sm:line-clamp-none">
             {vase && !plant
               ? 'Draw a line on the clay. Let go, and a seed decides the flower.'
