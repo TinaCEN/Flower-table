@@ -4,6 +4,8 @@ A little table, seen from above. Clay jars sit on a cloth you can restyle. Tap a
 
 **Play it:** [tinacen.github.io/Flower-table](https://tinacen.github.io/Flower-table/)
 
+The playable build is on the `gh-pages` branch. In the repository settings, open Pages, choose “Deploy from a branch”, select `gh-pages` and `/ (root)`, then save. The link above starts working after that.
+
 | Fair day | Fine rain |
 | --- | --- |
 | ![A gingham table of jars and flowers in daylight](docs/preview/fair.jpg) | ![The same table in a cool fine rain](docs/preview/rain.jpg) |
