@@ -1,4 +1,4 @@
-import { CanvasTexture, RepeatWrapping, SRGBColorSpace, type CanvasTexture as CanvasTextureType } from 'three'
+import { CanvasTexture, NoColorSpace, RepeatWrapping, SRGBColorSpace, type CanvasTexture as CanvasTextureType } from 'three'
 import type { ClothPattern } from '@/lib/colors'
 import type { Stroke, Vase, VasePattern } from '@/types'
 
@@ -11,9 +11,9 @@ function canvas(size: number) {
   return { el, ctx }
 }
 
-function finish(el: HTMLCanvasElement, repeat = false) {
+function finish(el: HTMLCanvasElement, repeat = false, color = true) {
   const texture = new CanvasTexture(el)
-  texture.colorSpace = SRGBColorSpace
+  texture.colorSpace = color ? SRGBColorSpace : NoColorSpace
   texture.anisotropy = 8
   texture.needsUpdate = true
   if (repeat) {
@@ -21,6 +21,28 @@ function finish(el: HTMLCanvasElement, repeat = false) {
     texture.wrapT = RepeatWrapping
   }
   return texture
+}
+
+function weaveShade(ctx: CanvasRenderingContext2D, size: number) {
+  const image = ctx.getImageData(0, 0, size, size)
+  const data = image.data
+  const thread = 4
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const cellX = Math.floor(x / thread)
+      const cellY = Math.floor(y / thread)
+      const over = (cellX + cellY) % 2 === 0
+      const along = over ? (x % thread) / thread : (y % thread) / thread
+      const ridge = Math.sin(along * Math.PI)
+      const slub = ((x * 17 + y * 9) % 13) - 6
+      const shade = (ridge - 0.55) * 34 + slub * 0.55
+      const index = (y * size + x) * 4
+      data[index] = Math.max(0, Math.min(255, data[index] + shade))
+      data[index + 1] = Math.max(0, Math.min(255, data[index + 1] + shade * 0.94))
+      data[index + 2] = Math.max(0, Math.min(255, data[index + 2] + shade * 0.88))
+    }
+  }
+  ctx.putImageData(image, 0, 0)
 }
 
 function speckles(ctx: CanvasRenderingContext2D, w: number, h: number, count: number) {
@@ -83,8 +105,35 @@ export function makeClothTexture(pattern: ClothPattern, color: string) {
   }
 
   ctx.globalAlpha = 1
-  speckles(ctx, 1024, 1024, 7000)
+  weaveShade(ctx, 1024)
+  speckles(ctx, 1024, 1024, 9000)
   return finish(el)
+}
+
+export function makeClothBump() {
+  const size = 1024
+  const { el, ctx } = canvas(size)
+  const image = ctx.createImageData(size, size)
+  const thread = 4
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const cellX = Math.floor(x / thread)
+      const cellY = Math.floor(y / thread)
+      const over = (cellX + cellY) % 2 === 0
+      const along = over ? (x % thread) / thread : (y % thread) / thread
+      const ridge = Math.sin(along * Math.PI)
+      const fiber = Math.sin(x * 1.15) * Math.sin(y * 0.87) * 0.07
+      const height = Math.max(0, Math.min(1, ridge * 0.82 + 0.08 + fiber))
+      const gray = (height * 255) | 0
+      const index = (y * size + x) * 4
+      image.data[index] = gray
+      image.data[index + 1] = gray
+      image.data[index + 2] = gray
+      image.data[index + 3] = 255
+    }
+  }
+  ctx.putImageData(image, 0, 0)
+  return finish(el, false, false)
 }
 
 function paintPattern(ctx: CanvasRenderingContext2D, pattern: VasePattern, glaze: string, w: number, h: number) {

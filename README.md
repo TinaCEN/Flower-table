@@ -6,6 +6,7 @@ A little table, seen from above. Clay jars sit on a cloth you can restyle. Tap a
 
 - Drag to turn the view. Scroll to come closer.
 - Tap a jar. Its mouth leans, and often clinks against a neighbor. The base stays put.
+- Drag the cloth to tug a hem. It hangs, and a breeze keeps the edge moving. Sweep the cursor across the flowers and they lean with it.
 - On an **empty** jar, hold and draw a line. Let go and something grows: daisy, tulip, ranunculus, anthurium, gerbera, cosmos, grass, succulent, or foliage, in soil or in water.
 - Tap a bunch and the page on the right can change its kind, colors, count, height, and spread.
 - Tap the cloth. Patterns and colors float up: stripes, gingham, dots, waves, or checks.

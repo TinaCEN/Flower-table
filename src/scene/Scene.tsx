@@ -2,9 +2,9 @@ import { useEffect, useMemo, useRef } from 'react'
 import { ContactShadows, OrbitControls } from '@react-three/drei'
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { toast } from 'sonner'
-import { DoubleSide, PlaneGeometry, type Group, type Mesh } from 'three'
+import { DoubleSide, Plane, PlaneGeometry, Vector3, type Group, type Mesh } from 'three'
 import { describePlant, growthOf } from '@/lib/plants'
-import { makeClothTexture } from '@/lib/textures'
+import { makeClothBump, makeClothTexture } from '@/lib/textures'
 import {
   beginStroke,
   ensureVaseTexture,
@@ -12,6 +12,8 @@ import {
   finishStroke,
 } from '@/lib/textures'
 import { collarOf, metricsFor } from '@/lib/vases'
+import { pushGust, stepBreeze, windAt } from '@/scene/breeze'
+import { CLOTH_DEPTH, CLOTH_SEG_X, CLOTH_SEG_Z, CLOTH_WIDTH, createCloth } from '@/scene/clothSim'
 import { nudgeVase, poseOf, stepPhysics, syncBodies, warmAudio } from '@/scene/physics'
 import { buildBouquet } from '@/scene/plantGeometry'
 import { useStore } from '@/store'
@@ -53,61 +55,149 @@ function Simulation() {
   return null
 }
 
-function makeClothGeometry() {
-  const width = 6.5
-  const depth = 5.05
-  const geometry = new PlaneGeometry(width, depth, 48, 36)
-  geometry.rotateX(-Math.PI / 2)
-  const position = geometry.attributes.position
-  const halfW = width / 2
-  const halfD = depth / 2
-  for (let i = 0; i < position.count; i++) {
-    const x = position.getX(i)
-    const z = position.getZ(i)
-    const edge = Math.max(Math.abs(x) / halfW, Math.abs(z) / halfD)
-    let y = 0.035 + Math.sin(x * 1.6 + z) * 0.012 + Math.cos(z * 2.1) * 0.01
-    if (edge > 0.67) {
-      const t = (edge - 0.67) / 0.33
-      y -= t * t * 0.58
+function BreezeField() {
+  const { camera, gl } = useThree()
+  useEffect(() => {
+    const plane = new Plane(new Vector3(0, 1, 0), -0.35)
+    const hit = new Vector3()
+    const ndc = new Vector3()
+    let lastX = 0
+    let lastZ = 0
+    let lastT = 0
+    const onMove = (event: PointerEvent) => {
+      if (event.buttons !== 0) return
+      const rect = gl.domElement.getBoundingClientRect()
+      const x = ((event.clientX - rect.left) / rect.width) * 2 - 1
+      const y = -((event.clientY - rect.top) / rect.height) * 2 + 1
+      ndc.set(x, y, 0.5).unproject(camera)
+      const origin = camera.position
+      const direction = ndc.sub(origin).normalize()
+      const denom = plane.normal.dot(direction)
+      if (Math.abs(denom) < 1e-5) return
+      const distance = -(plane.normal.dot(origin) + plane.constant) / denom
+      if (distance < 0) return
+      hit.copy(origin).addScaledVector(direction, distance)
+      const now = performance.now()
+      if (now - lastT > 140) {
+        lastX = hit.x
+        lastZ = hit.z
+        lastT = now
+        return
+      }
+      const dt = Math.max(0.008, (now - lastT) / 1000)
+      pushGust(hit.x, hit.z, (hit.x - lastX) / dt, (hit.z - lastZ) / dt)
+      lastX = hit.x
+      lastZ = hit.z
+      lastT = now
     }
-    position.setY(i, y)
-  }
-  geometry.computeVertexNormals()
-  return geometry
+    gl.domElement.addEventListener('pointermove', onMove)
+    return () => gl.domElement.removeEventListener('pointermove', onMove)
+  }, [camera, gl])
+  useFrame((_, delta) => {
+    stepBreeze(Math.min(0.033, delta))
+  })
+  return null
 }
 
 function Cloth() {
   const pattern = useStore((state) => state.clothPattern)
   const color = useStore((state) => state.clothColor)
+  const vases = useStore((state) => state.vases)
   const texture = useMemo(() => makeClothTexture(pattern, color), [pattern, color])
-  const geometry = useMemo(() => makeClothGeometry(), [])
+  const bump = useMemo(() => makeClothBump(), [])
+  const sim = useMemo(() => createCloth(), [])
+  const geometry = useMemo(() => {
+    const geo = new PlaneGeometry(CLOTH_WIDTH, CLOTH_DEPTH, CLOTH_SEG_X, CLOTH_SEG_Z)
+    geo.rotateX(-Math.PI / 2)
+    sim.write(geo.attributes.position)
+    geo.computeVertexNormals()
+    return geo
+  }, [sim])
+  const dragging = useRef(false)
+  const pulled = useRef(false)
+  const start = useRef({ x: 0, y: 0 })
+  const dragPlane = useRef(new Plane())
+  const hit = useRef(new Vector3())
+  const normal = useRef(new Vector3())
+  const camera = useThree((state) => state.camera)
+  const holdOrbit = useHoldOrbit()
+  const vasesRef = useRef(vases)
+  vasesRef.current = vases
+
   useEffect(() => () => texture.dispose(), [texture])
+  useEffect(() => () => bump.dispose(), [bump])
   useEffect(() => () => geometry.dispose(), [geometry])
+
+  useFrame(({ clock }, delta) => {
+    sim.step(
+      delta,
+      clock.elapsedTime,
+      vasesRef.current.map((vase) => ({
+        x: vase.home[0],
+        z: vase.home[1],
+        r: Math.max(0.14, vase.footprint * 0.7),
+      })),
+    )
+    const position = geometry.attributes.position
+    sim.write(position)
+    position.needsUpdate = true
+    geometry.computeVertexNormals()
+  })
+
   return (
     <mesh
       geometry={geometry}
       onPointerOver={() => {
-        document.body.style.cursor = 'pointer'
+        if (!dragging.current) document.body.style.cursor = 'grab'
       }}
       onPointerOut={() => {
-        document.body.style.cursor = ''
+        if (!dragging.current) document.body.style.cursor = ''
       }}
       onPointerDown={(event) => {
         event.stopPropagation()
-        const startX = event.nativeEvent.clientX
-        const startY = event.nativeEvent.clientY
+        dragging.current = true
+        pulled.current = false
+        start.current = { x: event.nativeEvent.clientX, y: event.nativeEvent.clientY }
+        camera.getWorldDirection(normal.current)
+        dragPlane.current.setFromNormalAndCoplanarPoint(normal.current, event.point)
+        sim.beginGrab(event.point.x, event.point.y, event.point.z)
+        holdOrbit()
+        document.body.style.cursor = 'grabbing'
         const finish = (ev: PointerEvent) => {
           window.removeEventListener('pointerup', finish)
           window.removeEventListener('pointercancel', finish)
-          if (ev.type === 'pointercancel') return
-          if (Math.hypot(ev.clientX - startX, ev.clientY - startY) > 8) return
-          useStore.getState().toggleCloth()
+          dragging.current = false
+          document.body.style.cursor = ''
+          if (ev.type === 'pointercancel' || !pulled.current) {
+            sim.cancelGrab()
+            if (ev.type !== 'pointercancel') useStore.getState().toggleCloth()
+            return
+          }
+          sim.endGrab()
         }
         window.addEventListener('pointerup', finish)
         window.addEventListener('pointercancel', finish)
       }}
+      onPointerMove={(event) => {
+        if (!dragging.current) return
+        const dist = Math.hypot(event.nativeEvent.clientX - start.current.x, event.nativeEvent.clientY - start.current.y)
+        if (dist > 8) pulled.current = true
+        if (!pulled.current) return
+        if (!event.ray.intersectPlane(dragPlane.current, hit.current)) return
+        sim.dragGrab(hit.current.x, hit.current.y, hit.current.z)
+      }}
     >
-      <meshStandardMaterial map={texture} roughness={0.94} side={DoubleSide} />
+      <meshPhysicalMaterial
+        map={texture}
+        bumpMap={bump}
+        bumpScale={0.04}
+        roughness={0.82}
+        metalness={0}
+        sheen={0.85}
+        sheenRoughness={0.42}
+        sheenColor="#fff7ef"
+        side={DoubleSide}
+      />
     </mesh>
   )
 }
@@ -127,8 +217,9 @@ function Table() {
   )
 }
 
-function Bouquet({ plant, mouthR }: { plant: Plant; mouthR: number }) {
+function Bouquet({ plant, mouthR, home }: { plant: Plant; mouthR: number; home: [number, number] }) {
   const ref = useRef<Group>(null)
+  const lean = useRef({ x: 0, z: 0 })
   const holdOrbit = useHoldOrbit()
   const geometry = useMemo(() => buildBouquet(plant, mouthR), [plant, mouthR])
   useEffect(() => () => geometry.dispose(), [geometry])
@@ -136,10 +227,13 @@ function Bouquet({ plant, mouthR }: { plant: Plant; mouthR: number }) {
     const node = ref.current
     if (!node) return
     const grown = growthOf(plant.born)
-    node.scale.set(0.4 + 0.6 * grown, Math.max(0.04, grown), 0.4 + 0.6 * grown)
     const time = clock.elapsedTime
-    node.rotation.z = Math.sin(time * 1.45 + plant.seed) * 0.04 * grown
-    node.rotation.x = Math.cos(time * 1.15 + plant.seed) * 0.028 * grown
+    const wind = windAt(home[0], home[1], time)
+    lean.current.x += (-wind.z * 0.7 - lean.current.x) * 0.18
+    lean.current.z += (wind.x * 0.7 - lean.current.z) * 0.18
+    node.scale.set(0.4 + 0.6 * grown, Math.max(0.04, grown), 0.4 + 0.6 * grown)
+    node.rotation.z = Math.sin(time * 1.2 + plant.seed) * 0.012 * grown + lean.current.z * grown
+    node.rotation.x = Math.cos(time * 1.05 + plant.seed) * 0.01 * grown + lean.current.x * grown
   })
   return (
     <group ref={ref} position={[0, 0, 0]}>
@@ -267,7 +361,7 @@ function VaseMesh({ vase }: { vase: Vase }) {
         )}
         {plant && (
           <group position={[0, metrics.mouthY - 0.03, 0]}>
-            <Bouquet plant={plant} mouthR={metrics.mouthR} />
+            <Bouquet plant={plant} mouthR={metrics.mouthR} home={vase.home} />
           </group>
         )}
         {selected && (
@@ -309,6 +403,7 @@ export function Scene() {
         <directionalLight position={[4.5, 7.5, 2.5]} intensity={2.2} color="#fff4e5" />
         <directionalLight position={[-4, 3.2, -2]} intensity={0.7} color="#ffc2d8" />
         <Simulation />
+        <BreezeField />
         <Cloth />
         <Table />
         <Vases />

@@ -254,7 +254,7 @@ export function Hud() {
               ? 'Draw a line on the clay. Let go, and a seed decides the flower.'
               : plant
                 ? 'Change this bunch on the right. Draw again and it only leaves a doodle.'
-                : 'Tap the cloth for patterns and colors. Tap a jar and its mouth wobbles, with a little clink. Draw on an empty jar and a seed will grow.'}
+                : 'Tap the cloth for patterns, or drag a hem to tug it. Sweep across the flowers and they lean in the breeze. Draw on an empty jar and a seed will grow.'}
           </p>
         </div>
         <div className="pointer-events-auto flex flex-wrap items-center gap-2 sm:justify-end">
