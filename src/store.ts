@@ -37,6 +37,7 @@ type State = Data & {
   clearPlants: () => void
   setVaseCount: (count: number) => void
   moveVase: (id: string, x: number, z: number) => void
+  placeVases: (homes: Record<string, [number, number]>) => void
 }
 
 function withPaths(plant: Plant): Plant {
@@ -244,6 +245,18 @@ export const useStore = create<State>((set, get) => ({
     set((state) => ({
       vases: state.vases.map((vase) => (vase.id === id ? { ...vase, home: [x, z] } : vase)),
     })),
+  placeVases: (homes) =>
+    set((state) => {
+      let changed = false
+      const vases = state.vases.map((vase) => {
+        const home = homes[vase.id]
+        if (!home) return vase
+        if (home[0] === vase.home[0] && home[1] === vase.home[1]) return vase
+        changed = true
+        return { ...vase, home: [home[0], home[1]] as [number, number] }
+      })
+      return changed ? { vases } : state
+    }),
   setVaseCount: (count) => {
     const next = Math.max(6, Math.min(8, Math.round(count)))
     set((state) => {

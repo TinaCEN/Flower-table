@@ -18,11 +18,12 @@ import {
 } from 'three'
 import { describePlant, growthOf } from '@/lib/plants'
 import { ensureVaseTexture, makeClothBump, makeClothTexture } from '@/lib/textures'
-import { collarOf, metricsFor } from '@/lib/vases'
+import { clampSpot, heldJar, holdJar, relaxCrowd } from '@/lib/crowd'
+import { collarOf, crowdBody, metricsFor } from '@/lib/vases'
 import { pushGust, stepBreeze, windAt } from '@/scene/breeze'
 import { CLOTH_DEPTH, CLOTH_SEG_X, CLOTH_SEG_Z, CLOTH_WIDTH, createCloth } from '@/scene/clothSim'
-import { aboveCloth, beginTravel, flushNudges, travelY } from '@/scene/emerge'
-import { nudgeVase, poseOf, stepPhysics, syncBodies, warmAudio } from '@/scene/physics'
+import { beginTravel, flushNudges, travelY } from '@/scene/emerge'
+import { bumpMouth, chime, nudgeVase, poseOf, relocate, stepPhysics, syncBodies, warmAudio } from '@/scene/physics'
 import { brushRibbon, resample, soften } from '@/scene/brush'
 import { petalMaterial } from '@/scene/paint'
 import { buildBouquet, buildSketch } from '@/scene/plantGeometry'
@@ -54,28 +55,18 @@ function useSlideVase(vase: Vase) {
       )
       raycaster.setFromCamera(ndc, camera)
       if (!raycaster.ray.intersectPlane(plane, hit.current)) return
-      let x = hit.current.x - grab.current.x
-      let z = hit.current.z - grab.current.z
-      const others = useStore.getState().vases
-      for (let pass = 0; pass < 2; pass++) {
-        for (const other of others) {
-          if (other.id === vase.id) continue
-          const dx = x - other.home[0]
-          const dz = z - other.home[1]
-          const gap = (vase.footprint + other.footprint) * 0.72 + 0.05
-          const dist = Math.hypot(dx, dz)
-          if (dist >= gap || dist < 0.0001) continue
-          const push = (gap - dist) / dist
-          x += dx * push
-          z += dz * push
-        }
-      }
-      useStore.getState().moveVase(vase.id, Math.max(-1.55, Math.min(1.55, x)), Math.max(-1.08, Math.min(1.08, z)))
+      const x = hit.current.x - grab.current.x
+      const z = hit.current.z - grab.current.z
+      const reach = collarOf(vase).bellyR
+      const [cx, cz] = clampSpot(x, z, reach)
+      useStore.getState().moveVase(vase.id, cx, cz)
     }
+    holdJar(vase.id)
     const end = () => {
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', end)
       window.removeEventListener('pointercancel', end)
+      holdJar(null)
       document.body.style.cursor = 'grab'
       if (!sliding) nudgeVase(vase.id)
     }
@@ -97,17 +88,23 @@ function useHoldOrbit() {
   }
 }
 
-function seatedVases() {
+function presentVases() {
   const { vases, vaseCount } = useStore.getState()
-  return vases.filter((vase, index) => index < vaseCount && aboveCloth(vase.id))
+  return vases.filter((vase, index) => {
+    if (index >= vaseCount) return false
+    const base = travelY(vase.id, 0.045)
+    return base + collarOf(vase).mouthY > 0.02
+  })
 }
 
 function Simulation() {
   useFrame((_, delta) => {
+    const held = heldJar()
+    const present = presentVases()
     syncBodies(
-      seatedVases().map((vase) => {
+      present.map((vase) => {
         const collar = collarOf(vase)
-        const wide = vase.squish > 1 ? 1.16 : 1
+        const wide = vase.squish > 1 ? 1.02 : 1
         return {
           id: vase.id,
           home: vase.home,
@@ -119,6 +116,22 @@ function Simulation() {
       }),
     )
     flushNudges()
+    const bodies = present.map((vase) => crowdBody(vase, travelY(vase.id, 0.045), vase.id === held))
+    const before = bodies.map((body) => [body.x, body.z])
+    const { bumps } = relaxCrowd(bodies, delta)
+    const homes: Record<string, [number, number]> = {}
+    let moved = false
+    bodies.forEach((body, index) => {
+      if (Math.hypot(body.x - before[index][0], body.z - before[index][1]) < 0.00005) return
+      homes[body.id] = [body.x, body.z]
+      relocate(body.id, body.x, body.z)
+      moved = true
+    })
+    if (moved) useStore.getState().placeVases(homes)
+    if (bumps.length > 0) {
+      chime()
+      for (const bump of bumps) bumpMouth(bump.id, bump.nx, bump.nz)
+    }
     stepPhysics(Math.min(0.033, delta))
   })
   return null
@@ -198,10 +211,10 @@ function Cloth() {
     sim.step(
       delta,
       clock.elapsedTime,
-      seatedVases().map((vase) => ({
+      presentVases().map((vase) => ({
         x: vase.home[0],
         z: vase.home[1],
-        r: Math.max(0.14, vase.footprint * 0.7),
+        r: Math.max(0.16, collarOf(vase).bellyR * 0.92),
       })),
     )
     const position = geometry.attributes.position

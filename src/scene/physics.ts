@@ -289,6 +289,20 @@ export type Pose = {
   squash: number
 }
 
+export function relocate(id: string, x: number, z: number) {
+  const body = bodies.get(id)
+  if (!body) return
+  body.homeX = x
+  body.homeZ = z
+}
+
+export function bumpMouth(id: string, nx: number, nz: number) {
+  const body = bodies.get(id)
+  if (!body) return
+  body.vx += nx * 1.7
+  body.vz += nz * 1.7
+}
+
 export function poseOf(id: string, home: [number, number]): Pose {
   const body = bodies.get(id)
   if (!body) return { x: home[0], z: home[1], rotX: 0, rotZ: 0, squash: 0 }

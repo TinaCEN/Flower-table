@@ -1,5 +1,6 @@
 import { LatheGeometry, Vector2, type BufferGeometry } from 'three'
 import { BODY_COLORS, GLAZE_COLORS } from '@/lib/colors'
+import { clampSpot, relaxCrowd, solidOverlap, type CrowdBody } from '@/lib/crowd'
 import { intRange, mulberry32, pick, range, type Rng } from '@/lib/random'
 import type { Vase, VasePattern, VaseShape } from '@/types'
 
@@ -154,18 +155,28 @@ function layout(count: number, rng: Rng): [number, number][] {
   return pts
 }
 
+function reachOf(vase: Vase) {
+  return collarOf(vase).bellyR * (vase.squish > 1 ? 1.02 : 1)
+}
+
 export function spawnVase(existing: Vase[], seed: number): Vase {
   const rng = mulberry32(seed || 1)
   const vase = makeVases(1, seed)[0]
   vase.id = `vase-${(seed || 1).toString(36)}-${existing.length}`
-  let home: [number, number] = [(rng() - 0.5) * 2.2, (rng() - 0.5) * 1.4]
-  for (let i = 0; i < 48; i++) {
-    const x = (rng() - 0.5) * 2.6
-    const z = (rng() - 0.5) * 1.8
-    const clear = existing.every((other) => Math.hypot(other.home[0] - x, other.home[1] - z) > 0.78)
-    if (!clear) continue
-    home = [Math.max(-1.5, Math.min(1.5, x)), Math.max(-1.02, Math.min(1.02, z))]
-    break
+  const reach = reachOf(vase)
+  let home = clampSpot((rng() - 0.5) * 2.4, (rng() - 0.5) * 1.6, reach)
+  let best = -Infinity
+  for (let i = 0; i < 64; i++) {
+    const spot = clampSpot((rng() - 0.5) * 3.6, (rng() - 0.5) * 2.6, reach)
+    let clear = Infinity
+    for (const other of existing) {
+      clear = Math.min(clear, Math.hypot(other.home[0] - spot[0], other.home[1] - spot[1]) - reachOf(other) - reach)
+    }
+    if (clear > best) {
+      best = clear
+      home = spot
+    }
+    if (clear > 0.05) break
   }
   vase.home = home
   return vase
@@ -213,44 +224,31 @@ export function makeVases(count: number, seed: number): Vase[] {
   return vases
 }
 
-function settleHomes(vases: Vase[]) {
-  const collars = vases.map((vase) => {
-    const collar = collarOf(vase)
-    const wide = vase.squish > 1 ? 1.16 : 1
-    return [
-      { y: collar.mouthY, r: collar.rimR * wide },
-      { y: collar.bellyY, r: collar.bellyR * wide },
-    ]
-  })
-  for (let pass = 0; pass < 16; pass++) {
-    for (let i = 0; i < vases.length; i++) {
-      for (let j = i + 1; j < vases.length; j++) {
-        const a = vases[i]
-        const b = vases[j]
-        let push = 0
-        let nx = 0
-        let nz = 0
-        for (const left of collars[i]) {
-          for (const right of collars[j]) {
-            const dx = b.home[0] - a.home[0]
-            const dz = b.home[1] - a.home[1]
-            const horiz = Math.hypot(dx, dz) || 0.0001
-            const dy = right.y - left.y
-            const dist = Math.hypot(horiz, dy)
-            const overlap = left.r + right.r + 0.045 - dist
-            if (overlap > push) {
-              push = overlap
-              nx = dx / horiz
-              nz = dz / horiz
-            }
-          }
-        }
-        if (push <= 0) continue
-        a.home[0] = Math.max(-1.55, Math.min(1.55, a.home[0] - nx * push * 0.5))
-        a.home[1] = Math.max(-1.08, Math.min(1.08, a.home[1] - nz * push * 0.5))
-        b.home[0] = Math.max(-1.55, Math.min(1.55, b.home[0] + nx * push * 0.5))
-        b.home[1] = Math.max(-1.08, Math.min(1.08, b.home[1] + nz * push * 0.5))
-      }
-    }
+export function crowdBody(vase: Vase, base = 0, pinned = false): CrowdBody {
+  const collar = collarOf(vase)
+  return {
+    id: vase.id,
+    x: vase.home[0],
+    z: vase.home[1],
+    base,
+    mouthY: collar.mouthY,
+    pts: collar.pts,
+    wide: vase.squish > 1 ? 1.02 : 1,
+    pinned,
   }
+}
+
+function settleHomes(vases: Vase[]) {
+  if (vases.length < 2) return
+  const bodies = vases.map((vase) => crowdBody(vase))
+  for (let i = 0; i < 180; i++) {
+    relaxCrowd(bodies, 0.05, false)
+    if (i % 10 !== 9) continue
+    let worst = 0
+    for (let a = 0; a < bodies.length; a++) {
+      for (let b = a + 1; b < bodies.length; b++) worst = Math.max(worst, solidOverlap(bodies[a], bodies[b]))
+    }
+    if (worst <= 0.001) break
+  }
+  for (let i = 0; i < vases.length; i++) vases[i].home = [bodies[i].x, bodies[i].z]
 }
