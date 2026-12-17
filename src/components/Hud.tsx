@@ -431,7 +431,7 @@ export function Hud() {
       )}
 
       {vase && (
-        <aside className="jar-panel rise-in paper-card pointer-events-auto absolute inset-x-0 bottom-0 z-20 flex max-h-[40.8vh] flex-col overflow-hidden rounded-t-[0.55rem] md:inset-x-auto md:top-24 md:right-4 md:bottom-auto md:h-[calc(60vh-4.2rem)] md:w-[14.4rem] md:max-h-none md:rounded-[0.55rem]">
+        <aside className="jar-panel rise-in paper-card pointer-events-auto absolute inset-x-0 bottom-0 z-20 flex max-h-[40.8vh] flex-col overflow-hidden rounded-t-[0.55rem] md:inset-x-auto md:top-[13rem] md:right-4 md:bottom-auto md:h-[min(calc(60vh-4.2rem),calc(100dvh-14.5rem))] md:w-[14.4rem] md:max-h-none md:rounded-[0.55rem]">
           <div className="flex items-start justify-between gap-3 px-5 pt-4 pb-2">
             <div>
               <p className="text-[0.9rem] leading-none text-[#c48996]">{plant ? KIND_META[plant.kind].hint : 'an empty jar'}</p>
