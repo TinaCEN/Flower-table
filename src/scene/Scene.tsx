@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { ContactShadows, OrbitControls } from '@react-three/drei'
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { toast } from 'sonner'
-import { DoubleSide, Plane, PlaneGeometry, Vector3, type Group, type Mesh } from 'three'
+import { Color, DoubleSide, Plane, PlaneGeometry, Vector2, Vector3, type Group, type Mesh } from 'three'
 import { describePlant, growthOf } from '@/lib/plants'
 import { makeClothBump, makeClothTexture } from '@/lib/textures'
 import {
@@ -217,6 +217,19 @@ function Table() {
   )
 }
 
+function radiusAt(pts: Vector2[], y: number) {
+  let best = pts[0]?.x ?? 0.1
+  let gap = Infinity
+  for (const point of pts) {
+    const next = Math.abs(point.y - y)
+    if (next < gap) {
+      gap = next
+      best = point.x
+    }
+  }
+  return best
+}
+
 function Bouquet({ plant, mouthR, home }: { plant: Plant; mouthR: number; home: [number, number] }) {
   const ref = useRef<Group>(null)
   const lean = useRef({ x: 0, z: 0 })
@@ -305,42 +318,54 @@ function VaseMesh({ vase }: { vase: Vase }) {
     extendStroke(vase.id, event.uv.x, event.uv.y)
   }
 
-  const fill = !plant ? '#ead7c6' : plant.medium === 'water' ? '#3ec4ee' : '#5c4032'
+  const shell = useRef<Mesh>(null)
+  const square = vase.squish > 1
+  const floorColor = useMemo(() => '#' + new Color(vase.body).multiplyScalar(0.58).getHexString(), [vase.body])
+  const waterLine = metrics.mouthY * 0.4
+  const interiorY = plant?.medium === 'water' ? waterLine : 0.03
+  const interiorR =
+    (plant?.medium === 'water' ? radiusAt(metrics.pts, waterLine) : metrics.pts[0].x) * (square ? 1.04 : 0.98)
 
   return (
     <group ref={ref}>
-      <group rotation={[0, vase.yaw, 0]}>
-        <mesh
-          geometry={metrics.geometry}
-          onPointerOver={(event) => {
-            event.stopPropagation()
-            document.body.style.cursor = 'crosshair'
-          }}
-          onPointerOut={() => {
-            document.body.style.cursor = ''
-          }}
-          onPointerDown={(event) => {
-            event.stopPropagation()
-            warmAudio()
-            nudgeVase(vase.id)
-            useStore.getState().selectVase(vase.id)
-            beginStroke(vase.id)
-            if (event.uv) extendStroke(vase.id, event.uv.x, event.uv.y)
+      <group
+        rotation={[0, vase.yaw, 0]}
+        onPointerOver={(event) => {
+          event.stopPropagation()
+          document.body.style.cursor = 'crosshair'
+        }}
+        onPointerOut={() => {
+          document.body.style.cursor = ''
+        }}
+        onPointerDown={(event) => {
+          event.stopPropagation()
+          warmAudio()
+          nudgeVase(vase.id)
+          useStore.getState().selectVase(vase.id)
+          if (event.object !== shell.current) {
             holdOrbit()
-            const end = () => {
-              const stroke = finishStroke(vase.id)
-              if (stroke) {
-                const store = useStore.getState()
-                store.addStroke(vase.id, stroke)
-                const planted = store.sow(vase.id)
-                if (planted) toast(describePlant(planted))
-              }
-              window.removeEventListener('pointerup', end)
+            return
+          }
+          beginStroke(vase.id)
+          if (event.uv) extendStroke(vase.id, event.uv.x, event.uv.y)
+          holdOrbit()
+          const end = () => {
+            const stroke = finishStroke(vase.id)
+            if (stroke) {
+              const store = useStore.getState()
+              store.addStroke(vase.id, stroke)
+              const planted = store.sow(vase.id)
+              if (planted) toast(describePlant(planted))
             }
-            window.addEventListener('pointerup', end)
-          }}
-          onPointerMove={draw}
-        >
+            window.removeEventListener('pointerup', end)
+          }
+          window.addEventListener('pointerup', end)
+        }}
+        onPointerMove={(event) => {
+          if (event.object === shell.current) draw(event)
+        }}
+      >
+        <mesh ref={shell} geometry={metrics.geometry}>
           <meshStandardMaterial map={texture} color="#ffffff" roughness={0.62} metalness={0.02} side={DoubleSide} />
         </mesh>
         {vase.shape === 'pitcher' && (
@@ -349,16 +374,18 @@ function VaseMesh({ vase }: { vase: Vase }) {
             <meshStandardMaterial color={vase.body} roughness={0.66} />
           </mesh>
         )}
-        <mesh position={[0, metrics.mouthY - 0.045, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <circleGeometry args={[Math.max(0.05, metrics.mouthR * 0.9), 28]} />
-          <meshStandardMaterial color={fill} roughness={plant?.medium === 'water' ? 0.08 : 0.95} transparent opacity={plant?.medium === 'water' ? 0.88 : 1} />
-        </mesh>
-        {plant?.medium === 'water' && (
-          <mesh position={[0, metrics.mouthY - 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-            <ringGeometry args={[Math.max(0.04, metrics.mouthR * 0.42), Math.max(0.06, metrics.mouthR * 0.82), 28]} />
-            <meshBasicMaterial color="#f3fbff" transparent opacity={0.75} />
+        <group position={[0, interiorY, 0]} rotation={[0, square ? Math.PI / 4 : 0, 0]}>
+          <mesh rotation={[-Math.PI / 2, 0, 0]}>
+            <circleGeometry args={[Math.max(0.045, interiorR), square ? 4 : 28]} />
+            <meshStandardMaterial
+              color={plant ? (plant.medium === 'water' ? '#7ecfee' : '#5c4032') : floorColor}
+              roughness={plant?.medium === 'water' ? 0.08 : 0.94}
+              metalness={plant?.medium === 'water' ? 0.04 : 0}
+              transparent={plant?.medium === 'water'}
+              opacity={plant?.medium === 'water' ? 0.72 : 1}
+            />
           </mesh>
-        )}
+        </group>
         {plant && (
           <group position={[0, metrics.mouthY - 0.03, 0]}>
             <Bouquet plant={plant} mouthR={metrics.mouthR} home={vase.home} />
