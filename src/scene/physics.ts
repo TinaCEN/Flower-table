@@ -1,5 +1,7 @@
 type Collider = { y: number; r: number }
 
+export type JarFill = 'empty' | 'soil' | 'water'
+
 type Body = {
   id: string
   homeX: number
@@ -10,6 +12,7 @@ type Body = {
   vx: number
   vz: number
   hit: number
+  fill: JarFill
   rings: Collider[]
 }
 
@@ -27,6 +30,7 @@ export type VaseBody = {
   rim: number
   bellyY: number
   bellyR: number
+  fill: JarFill
 }
 
 export function syncBodies(vases: VaseBody[]) {
@@ -45,6 +49,7 @@ export function syncBodies(vases: VaseBody[]) {
       found.homeZ = vase.home[1]
       found.mouthY = vase.mouthY
       found.rings = rings
+      found.fill = vase.fill
     } else {
       bodies.set(vase.id, {
         id: vase.id,
@@ -56,6 +61,7 @@ export function syncBodies(vases: VaseBody[]) {
         vx: 0,
         vz: 0,
         hit: 0,
+        fill: vase.fill,
         rings,
       })
     }
@@ -99,46 +105,55 @@ export function warmAudio() {
   if (audio.state === 'suspended') void audio.resume()
 }
 
-export function chime() {
+export function jarFill(id: string): JarFill {
+  return bodies.get(id)?.fill ?? 'empty'
+}
+
+export function strikeVoice(a: JarFill, b: JarFill = a): JarFill {
+  if (a === 'water' || b === 'water') return 'water'
+  if (a === 'soil' || b === 'soil') return 'soil'
+  return 'empty'
+}
+
+export function chime(fill: JarFill = 'empty') {
   warmAudio()
   if (!audio) return
   if (audio.state === 'running') {
-    clink(1.15)
+    clink(1.15, fill)
     return
   }
-  void audio.resume().then(() => clink(1.15))
+  void audio.resume().then(() => clink(1.15, fill))
 }
 
 let lastClink = 0
 
-function clink(strength: number) {
-  const context = audio
-  if (!context || context.state !== 'running') return
+function tone(
+  context: AudioContext,
+  master: GainNode,
+  type: OscillatorType,
+  freq: number,
+  gain: number,
+  hold: number,
+  glide = 1,
+  delay = 0,
+) {
+  const now = context.currentTime + delay
+  const osc = context.createOscillator()
+  osc.type = type
+  osc.frequency.setValueAtTime(Math.max(40, freq), now)
+  if (glide !== 1) osc.frequency.exponentialRampToValueAtTime(Math.max(40, freq * glide), now + hold)
+  const amp = context.createGain()
+  amp.gain.setValueAtTime(gain, now)
+  amp.gain.exponentialRampToValueAtTime(0.001, now + hold)
+  osc.connect(amp)
+  amp.connect(master)
+  osc.start(now)
+  osc.stop(now + hold + 0.02)
+}
+
+function grit(context: AudioContext, master: GainNode, seconds: number, gain: number, kind: BiquadFilterType, freq: number) {
   const now = context.currentTime
-  if (now - lastClink < 0.045) return
-  lastClink = now
-  const mag = Math.min(1, 0.4 + strength * 0.35)
-  const fundamental = 920 + Math.random() * 640
-  const master = context.createGain()
-  master.gain.setValueAtTime(0.2 * mag, now)
-  master.connect(context.destination)
-
-  ;[1, 2.03, 2.97, 4.2].forEach((ratio, index) => {
-    const osc = context.createOscillator()
-    osc.type = index === 0 ? 'triangle' : 'sine'
-    const freq = fundamental * ratio
-    osc.frequency.setValueAtTime(freq, now)
-    osc.frequency.exponentialRampToValueAtTime(freq * 0.985, now + 0.1)
-    const gain = context.createGain()
-    gain.gain.setValueAtTime(index === 0 ? 0.55 : 0.16 / index, now)
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07 + index * 0.018)
-    osc.connect(gain)
-    gain.connect(master)
-    osc.start(now)
-    osc.stop(now + 0.22)
-  })
-
-  const length = Math.floor(context.sampleRate * 0.025)
+  const length = Math.max(1, Math.floor(context.sampleRate * seconds))
   const buffer = context.createBuffer(1, length, context.sampleRate)
   const data = buffer.getChannelData(0)
   for (let i = 0; i < length; i++) {
@@ -148,15 +163,50 @@ function clink(strength: number) {
   const noise = context.createBufferSource()
   noise.buffer = buffer
   const filter = context.createBiquadFilter()
-  filter.type = 'highpass'
-  filter.frequency.value = 1600
-  const noiseGain = context.createGain()
-  noiseGain.gain.setValueAtTime(0.4, now)
-  noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.028)
+  filter.type = kind
+  filter.frequency.value = freq
+  const amp = context.createGain()
+  amp.gain.setValueAtTime(gain, now)
+  amp.gain.exponentialRampToValueAtTime(0.001, now + seconds)
   noise.connect(filter)
-  filter.connect(noiseGain)
-  noiseGain.connect(master)
+  filter.connect(amp)
+  amp.connect(master)
   noise.start(now)
+}
+
+function clink(strength: number, fill: JarFill) {
+  const context = audio
+  if (!context || context.state !== 'running') return
+  const now = context.currentTime
+  if (now - lastClink < 0.045) return
+  lastClink = now
+  const mag = Math.min(1, 0.4 + strength * 0.35)
+  const master = context.createGain()
+  master.gain.setValueAtTime((fill === 'empty' ? 0.2 : 0.24) * mag, now)
+  master.connect(context.destination)
+
+  if (fill === 'soil') {
+    const fundamental = 150 + Math.random() * 70
+    tone(context, master, 'sine', fundamental, 0.7, 0.14, 0.92)
+    tone(context, master, 'triangle', fundamental * 1.7, 0.18, 0.06)
+    grit(context, master, 0.05, 0.55, 'lowpass', 380)
+    return
+  }
+
+  if (fill === 'water') {
+    const tap = 520 + Math.random() * 160
+    tone(context, master, 'triangle', tap, 0.22, 0.05, 0.9)
+    tone(context, master, 'sine', 460 + Math.random() * 80, 0.55, 0.18, 0.28)
+    tone(context, master, 'sine', tap * 1.6, 0.16, 0.1, 1, 0.05)
+    grit(context, master, 0.07, 0.35, 'bandpass', 1100)
+    return
+  }
+
+  const fundamental = 980 + Math.random() * 620
+  ;[1, 2.03, 2.97, 4.2].forEach((ratio, index) => {
+    tone(context, master, index === 0 ? 'triangle' : 'sine', fundamental * ratio, index === 0 ? 0.55 : 0.16 / index, 0.07 + index * 0.018, 0.985)
+  })
+  grit(context, master, 0.025, 0.4, 'highpass', 1600)
 }
 
 function clampLean(body: Body) {
@@ -224,7 +274,7 @@ function solveContacts() {
         b.vx += nx * impulse * tb
         b.vz += nz * impulse * tb
         if (!touching.has(key) && -rel > 0.45) {
-          clink(Math.min(1.4, -rel))
+          clink(Math.min(1.4, -rel), strikeVoice(a.fill, b.fill))
           a.hit = Math.min(1, a.hit + Math.min(0.8, -rel * 0.22))
           b.hit = Math.min(1, b.hit + Math.min(0.8, -rel * 0.18))
         }

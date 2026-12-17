@@ -23,7 +23,7 @@ import { collarOf, crowdBody, metricsFor } from '@/lib/vases'
 import { pushGust, stepBreeze, windAt } from '@/scene/breeze'
 import { CLOTH_DEPTH, CLOTH_SEG_X, CLOTH_SEG_Z, CLOTH_WIDTH, createCloth } from '@/scene/clothSim'
 import { beginTravel, flushNudges, takeRise, travelY } from '@/scene/emerge'
-import { bumpMouth, chime, nudgeVase, poseOf, relocate, stepPhysics, syncBodies, warmAudio } from '@/scene/physics'
+import { bumpMouth, chime, jarFill, nudgeVase, poseOf, relocate, stepPhysics, strikeVoice, syncBodies, warmAudio, type JarFill } from '@/scene/physics'
 import { soilMaterial, soilStyle, waterBodyMaterial, waterLevel, waterMaterial } from '@/scene/medium'
 import { petalMaterial } from '@/scene/paint'
 import { buildBouquet } from '@/scene/plantGeometry'
@@ -116,6 +116,11 @@ function useHoldOrbit() {
   }
 }
 
+function fillOf(id: string): JarFill {
+  const plant = useStore.getState().plants.find((item) => item.vaseId === id)
+  return plant?.medium ?? 'empty'
+}
+
 function presentVases() {
   const { vases, vaseCount } = useStore.getState()
   return vases.filter((vase, index) => {
@@ -140,6 +145,7 @@ function Simulation() {
           rim: collar.rimR * wide,
           bellyY: collar.bellyY,
           bellyR: collar.bellyR * wide,
+          fill: fillOf(vase.id),
         }
       }),
     )
@@ -157,7 +163,7 @@ function Simulation() {
     })
     if (moved) useStore.getState().placeVases(homes)
     if (bumps.length > 0) {
-      chime()
+      chime(bumps.reduce<JarFill>((voice, bump) => strikeVoice(voice, jarFill(bump.id)), 'empty'))
       for (const bump of bumps) bumpMouth(bump.id, bump.nx, bump.nz)
     }
     stepPhysics(Math.min(0.033, delta))

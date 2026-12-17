@@ -1,4 +1,4 @@
-import { chime, nudgeVase } from '@/scene/physics'
+import { chime, jarFill, nudgeVase } from '@/scene/physics'
 
 type Travel = {
   from: number
@@ -55,7 +55,7 @@ export function travelY(id: string, rest: number) {
   const rising = motion.to > motion.from
   if (!motion.clinked && ((rising && t > 0.62) || (!rising && t > 0.2))) {
     motion.clinked = true
-    chime()
+    chime(jarFill(id))
   }
   if (t >= 1) {
     if (rising && !motion.nudge) nudges.push(id)
