@@ -82,7 +82,7 @@ export function SketchPad({ vaseId }: { vaseId: string }) {
       <canvas
         ref={canvasRef}
         aria-label="Sketch a plant"
-        className="h-56 w-full touch-none rounded-2xl bg-[#fffdfb] shadow-[inset_0_0_0_1px_#e6d3b4] md:h-72"
+        className="h-56 w-full touch-none rounded-[0.4rem] bg-[#fffdfb] shadow-[inset_0_0_0_1px_#e6d3b4] md:h-72"
         onPointerDown={(event) => {
           event.currentTarget.setPointerCapture(event.pointerId)
           drawing.current = true

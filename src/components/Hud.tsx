@@ -122,7 +122,7 @@ function PlantEditor({ plant }: { plant: Plant }) {
             key={kind}
             type="button"
             onClick={() => patch({ kind })}
-            className="rounded-full px-3 py-1 text-left text-lg leading-none transition"
+            className="rounded-[0.35rem] px-3 py-1 text-left text-lg leading-none transition"
             style={{
               background: plant.kind === kind ? plant.petal : '#fffaf2',
               color: plant.kind === kind ? inkOn(plant.petal) : '#7a3044',
@@ -140,7 +140,7 @@ function PlantEditor({ plant }: { plant: Plant }) {
             key={medium}
             type="button"
             onClick={() => patch({ medium })}
-            className="flex-1 rounded-full px-3 pt-1.5 pb-2 text-xl leading-none"
+            className="flex-1 rounded-[0.35rem] px-3 pt-1.5 pb-2 text-xl leading-none"
             style={{
               background: plant.medium === medium ? '#7a3044' : '#fffaf2',
               color: plant.medium === medium ? '#fbf6ec' : '#7a3044',
@@ -286,7 +286,7 @@ export function Hud() {
   return (
     <div className="pointer-events-none absolute inset-0 z-10 font-sans text-[#6d2e40] select-none">
       <header className="flex flex-col gap-2 p-3 sm:flex-row sm:items-start sm:justify-between sm:gap-3 sm:p-5">
-        <div className="paper-card pointer-events-auto relative w-full overflow-visible rounded-[1.6rem] px-5 py-4 sm:w-auto sm:max-w-md">
+        <div className="paper-card pointer-events-auto relative w-full overflow-visible rounded-[0.55rem] px-5 py-4 sm:w-auto sm:max-w-md">
           <Doodles />
           <h1 className="font-heading text-[2.65rem] leading-none text-[#7a3044]">Meadow Table</h1>
           <p className="mt-2 line-clamp-3 text-lg leading-snug text-[#8a5360] sm:line-clamp-none">
@@ -333,7 +333,7 @@ export function Hud() {
 
       {clothOpen && (
         <div className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center px-3">
-          <div className="cloth-in paper-card pointer-events-auto w-full max-w-4xl rounded-[1.6rem] p-4">
+          <div className="cloth-in paper-card pointer-events-auto w-full max-w-4xl rounded-[0.55rem] p-4">
             <div className="mb-2 px-1">
               <p className="text-2xl leading-none text-[#7a3044]">Tablecloth</p>
             </div>
@@ -346,7 +346,7 @@ export function Hud() {
                   className="shrink-0"
                 >
                   <span
-                    className="block h-12 w-16 rounded-2xl shadow-sm"
+                    className="block h-12 w-16 rounded-[0.35rem] shadow-sm"
                     style={{
                       ...patternPreview(pattern.id, clothColor),
                       outline: clothPattern === pattern.id ? '2px solid #7a3044' : '2px solid transparent',
@@ -376,7 +376,7 @@ export function Hud() {
       )}
 
       {vase && (
-        <aside className="rise-in paper-card pointer-events-auto absolute inset-x-0 bottom-0 z-20 flex max-h-[68vh] flex-col rounded-t-[1.6rem] md:inset-x-auto md:top-24 md:right-4 md:bottom-4 md:w-[24rem] md:max-h-none md:rounded-[1.6rem]">
+        <aside className="rise-in paper-card pointer-events-auto absolute inset-x-0 bottom-0 z-20 flex max-h-[68vh] flex-col rounded-t-[0.55rem] md:inset-x-auto md:top-24 md:right-4 md:bottom-4 md:w-[24rem] md:max-h-none md:rounded-[0.55rem]">
           <div className="flex items-start justify-between gap-3 px-5 pt-4 pb-2">
             <div>
               <p className="text-lg leading-none text-[#c48996]">{plant ? KIND_META[plant.kind].hint : 'an empty jar'}</p>
@@ -386,7 +386,7 @@ export function Hud() {
               type="button"
               aria-label="Close"
               onClick={clearSelection}
-              className="rounded-full bg-[#fffaf2] px-3 pt-1 pb-1.5 text-lg leading-none text-[#7a3044] shadow-sm"
+              className="rounded-[0.35rem] bg-[#fffaf2] px-3 pt-1 pb-1.5 text-lg leading-none text-[#7a3044] shadow-sm"
             >
               Close
             </button>
@@ -398,7 +398,7 @@ export function Hud() {
             {plant ? (
               <PlantEditor plant={plant} />
             ) : (
-              <div className="rounded-2xl bg-[#fffdfb] px-3 py-3 text-lg leading-snug text-[#8a5360] shadow-[inset_0_0_0_1px_#eadcc4]">
+              <div className="rounded-[0.4rem] bg-[#fffdfb] px-3 py-3 text-lg leading-snug text-[#8a5360] shadow-[inset_0_0_0_1px_#eadcc4]">
                 This {vaseTitle(vase).toLowerCase()} is selected. Draw a loose line on the pad. Let go, and a plant grows from the jar along that line.
               </div>
             )}

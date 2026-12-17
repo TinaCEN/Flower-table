@@ -181,7 +181,7 @@ body {
 
 .ink-button {
   height: auto;
-  border-radius: 999px;
+  border-radius: 0.4rem;
   border: 1px solid #7a3044;
   background: #7a3044;
   color: #fbf6ec;
@@ -197,7 +197,7 @@ body {
 
 .paper-button {
   height: auto;
-  border-radius: 999px;
+  border-radius: 0.4rem;
   border: 1px solid #c4a36a;
   background: rgba(255, 250, 242, 0.92);
   color: #7a3044;
