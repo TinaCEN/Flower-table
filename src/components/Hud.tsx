@@ -1,5 +1,4 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
-import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Slider } from '@/components/ui/slider'
 import {
@@ -196,20 +195,14 @@ function PlantEditor({ plant }: { plant: Plant }) {
           <Button
           variant="outline"
           className="paper-button flex-1"
-          onClick={() => {
-            const next = reroll(plant.vaseId)
-            toast(`Now a ${KIND_META[next.kind].name.toLowerCase()}`)
-          }}
+          onClick={() => reroll(plant.vaseId)}
         >
           Another bunch
         </Button>
         <Button
           variant="outline"
           className="paper-button"
-          onClick={() => {
-            removePlant(plant.id)
-            toast('This bunch is pulled')
-          }}
+          onClick={() => removePlant(plant.id)}
         >
           Pull it out
         </Button>
@@ -316,7 +309,6 @@ export function Hud() {
             onClick={() => {
               warmAudio()
               refreshJars()
-              toast('A new set of jars')
             }}
           >
             Refresh the jars
@@ -325,19 +317,13 @@ export function Hud() {
             variant="outline"
             className="paper-button"
             disabled={plants === 0}
-            onClick={() => {
-              clearPlants()
-              toast('The flowers are gone.')
-            }}
+            onClick={() => clearPlants()}
           >
             Clear the flowers
           </Button>
           <Button
             className="ink-button"
-            onClick={() => {
-              bloomAll()
-              toast('The whole table is in bloom')
-            }}
+            onClick={() => bloomAll()}
           >
             Let the table bloom
           </Button>
@@ -416,10 +402,7 @@ export function Hud() {
               variant="outline"
               className="paper-button w-full"
               disabled={doodles === 0}
-              onClick={() => {
-                eraseVase(vase.id)
-                toast('Doodles wiped')
-              }}
+              onClick={() => eraseVase(vase.id)}
             >
               Wipe the doodles{doodles > 0 ? ` (${doodles})` : ''}
             </Button>
