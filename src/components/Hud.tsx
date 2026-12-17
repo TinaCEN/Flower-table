@@ -14,6 +14,7 @@ import {
 import { countLabel, countRange, KIND_META, KIND_ORDER } from '@/lib/plants'
 import { vaseTitle } from '@/lib/vases'
 import { warmAudio } from '@/scene/physics'
+import { SketchPad } from '@/components/SketchPad'
 import { useStore } from '@/store'
 import type { Plant } from '@/types'
 
@@ -290,10 +291,10 @@ export function Hud() {
           <h1 className="font-heading text-[2.65rem] leading-none text-[#7a3044]">Meadow Table</h1>
           <p className="mt-2 line-clamp-3 text-lg leading-snug text-[#8a5360] sm:line-clamp-none">
             {vase && !plant
-              ? 'Draw in the air above this jar. The line you make grows into the flower. Drag the jar once a bunch is in it.'
+              ? 'Draw on the white pad. The line grows out of this jar. Hold the jar to drag it.'
               : plant
-                ? 'Draw another line above the jar and it joins the bunch. Drag the jar, or the flowers, to slide it.'
-                : 'Tap a jar, then draw in the air above it. The stroke grows into a flower. Tug a hem, or sweep the flowers and they lean.'}
+                ? 'Draw another line on the pad and it joins the bunch. Hold the jar, or the flowers, to slide it.'
+                : 'Tap a jar, then draw on the pad beside it. Hold a jar to slide it. Tug a hem, or sweep the flowers and they lean.'}
           </p>
         </div>
         <div className="pointer-events-auto flex flex-col items-end gap-2">
@@ -390,12 +391,15 @@ export function Hud() {
               Close
             </button>
           </div>
+          <div className="px-5 pb-3">
+            <SketchPad vaseId={vase.id} />
+          </div>
           <div className="panel-scroll flex-1 space-y-4 overflow-y-auto px-5 pb-5">
             {plant ? (
               <PlantEditor plant={plant} />
             ) : (
-              <div className="rounded-2xl bg-[#fffaf2]/80 px-3 py-3 text-lg leading-snug text-[#8a5360]">
-                This {vaseTitle(vase).toLowerCase()} is selected. Draw freely above it, a loose line. Let go and that line becomes the flower.
+              <div className="rounded-2xl bg-[#fffdfb] px-3 py-3 text-lg leading-snug text-[#8a5360] shadow-[inset_0_0_0_1px_#eadcc4]">
+                This {vaseTitle(vase).toLowerCase()} is selected. Draw a loose line on the pad. Let go, and a plant grows from the jar along that line.
               </div>
             )}
             <Button

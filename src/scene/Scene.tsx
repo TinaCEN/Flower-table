@@ -1,13 +1,9 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { ContactShadows, OrbitControls } from '@react-three/drei'
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
-import { toast } from 'sonner'
 import {
-  BufferGeometry,
   Color,
   DoubleSide,
-  Euler,
-  Matrix4,
   Plane,
   PlaneGeometry,
   Raycaster,
@@ -16,7 +12,8 @@ import {
   type Group,
   type Mesh,
 } from 'three'
-import { describePlant, growthOf } from '@/lib/plants'
+import { growthOf } from '@/lib/plants'
+import { setViewPlane } from '@/lib/view'
 import { mulberry32 } from '@/lib/random'
 import { ensureVaseTexture, makeClothBump, makeClothTexture } from '@/lib/textures'
 import { clampSpot, heldJar, holdJar, relaxCrowd } from '@/lib/crowd'
@@ -25,7 +22,6 @@ import { pushGust, stepBreeze, windAt } from '@/scene/breeze'
 import { CLOTH_DEPTH, CLOTH_SEG_X, CLOTH_SEG_Z, CLOTH_WIDTH, createCloth } from '@/scene/clothSim'
 import { beginTravel, flushNudges, takeRise, travelY } from '@/scene/emerge'
 import { bumpMouth, chime, nudgeVase, poseOf, relocate, stepPhysics, syncBodies, warmAudio } from '@/scene/physics'
-import { brushRibbon, resample, soften } from '@/scene/brush'
 import { soilMaterial, soilStyle, waterBodyMaterial, waterLevel, waterMaterial } from '@/scene/medium'
 import { petalMaterial } from '@/scene/paint'
 import { buildBouquet, buildSketch } from '@/scene/plantGeometry'
@@ -78,6 +74,34 @@ function useSlideVase(vase: Vase) {
   }
 }
 
+function useArmDrag(vase: Vase) {
+  const slide = useSlideVase(vase)
+  return (point: Vector3, clientX: number, clientY: number) => {
+    const origin = { x: clientX, y: clientY }
+    let started = false
+    const timer = window.setTimeout(() => {
+      started = true
+      slide(point, clientX, clientY)
+    }, 340)
+    const move = (event: PointerEvent) => {
+      if (started) return
+      if (Math.hypot(event.clientX - origin.x, event.clientY - origin.y) > 12) {
+        window.clearTimeout(timer)
+        window.removeEventListener('pointermove', move)
+      }
+    }
+    const up = () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', up)
+      window.removeEventListener('pointermove', move)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up)
+  }
+}
+
 function useHoldOrbit() {
   const controls = useThree((state) => state.controls) as { enabled?: boolean } | null
   return () => {
@@ -88,6 +112,16 @@ function useHoldOrbit() {
     }
     window.addEventListener('pointerup', release)
   }
+}
+
+const look = new Vector3()
+
+function ViewPlane() {
+  useFrame(({ camera }) => {
+    camera.getWorldDirection(look)
+    setViewPlane(look.x, look.z)
+  })
+  return null
 }
 
 function presentVases() {
@@ -316,20 +350,17 @@ function Bouquet({ plant, mouthR, home, vase }: { plant: Plant; mouthR: number; 
   const drawn = plant.paths.length > 0
   const ref = useRef<Group>(null)
   const lean = useRef({ x: 0, z: 0 })
-  const holdOrbit = useHoldOrbit()
-  const slide = useSlideVase(vase)
+  const arm = useArmDrag(vase)
   const geometry = useMemo(() => (drawn ? null : buildBouquet(plant, mouthR)), [drawn, mouthR, plant])
   useEffect(() => () => geometry?.dispose(), [geometry])
   const pick = (event: ThreeEvent<PointerEvent>) => {
     event.stopPropagation()
     warmAudio()
-    if (useStore.getState().selectedVaseId === vase.id) {
-      slide(event.point, event.nativeEvent.clientX, event.nativeEvent.clientY)
-      return
+    if (useStore.getState().selectedVaseId !== vase.id) {
+      nudgeVase(plant.vaseId)
+      useStore.getState().selectPlant(plant.id)
     }
-    nudgeVase(plant.vaseId)
-    useStore.getState().selectPlant(plant.id)
-    holdOrbit()
+    arm(event.point, event.nativeEvent.clientX, event.nativeEvent.clientY)
   }
   useFrame(({ clock }) => {
     const node = ref.current
@@ -522,8 +553,7 @@ function VaseMesh({ vase, shown }: { vase: Vase; shown: boolean }) {
   const texture = useMemo(() => ensureVaseTexture(vase, strokes ?? []), [strokes, vase])
   const plant = useStore((state) => state.plants.find((item) => item.vaseId === vase.id))
   const selected = useStore((state) => state.selectedVaseId === vase.id)
-  const holdOrbit = useHoldOrbit()
-  const slide = useSlideVase(vase)
+  const arm = useArmDrag(vase)
   const wasShown = useRef<boolean | null>(null)
 
   useFrame(() => {
@@ -551,19 +581,16 @@ function VaseMesh({ vase, shown }: { vase: Vase; shown: boolean }) {
           document.body.style.cursor = selected ? 'grab' : 'pointer'
         }}
         onPointerOut={() => {
-          document.body.style.cursor = useStore.getState().selectedVaseId === vase.id ? 'crosshair' : ''
+          document.body.style.cursor = ''
         }}
         onPointerDown={(event) => {
           event.stopPropagation()
           warmAudio()
-          const already = useStore.getState().selectedVaseId === vase.id
-          if (already) {
-            slide(event.point, event.nativeEvent.clientX, event.nativeEvent.clientY)
-            return
+          if (useStore.getState().selectedVaseId !== vase.id) {
+            nudgeVase(vase.id)
+            useStore.getState().selectVase(vase.id)
           }
-          nudgeVase(vase.id)
-          useStore.getState().selectVase(vase.id)
-          holdOrbit()
+          arm(event.point, event.nativeEvent.clientX, event.nativeEvent.clientY)
         }}
       >
         <mesh geometry={metrics.geometry} userData={{ keep: 'jar' }}>
@@ -590,124 +617,6 @@ function VaseMesh({ vase, shown }: { vase: Vase; shown: boolean }) {
       </group>
     </group>
   )
-}
-
-function bouquetFrame(vase: Vase) {
-  const pose = poseOf(vase.id, vase.home)
-  const mouthY = metricsFor(vase).mouthY
-  const frame = new Matrix4()
-  frame.makeRotationFromEuler(new Euler(pose.rotX, 0, pose.rotZ))
-  frame.setPosition(pose.x, travelY(vase.id, 0.045), pose.z)
-  frame.multiply(new Matrix4().makeRotationY(vase.yaw))
-  frame.multiply(new Matrix4().makeTranslation(0, mouthY, 0))
-  return frame
-}
-
-function AirSketch() {
-  const { camera, gl, scene, controls } = useThree()
-  const raycaster = useMemo(() => new Raycaster(), [])
-  const pointer = useMemo(() => new Vector2(), [])
-  const plane = useMemo(() => new Plane(), [])
-  const hit = useMemo(() => new Vector3(), [])
-  const mesh = useRef<Mesh>(null)
-  const scratch = useRef<BufferGeometry | null>(null)
-  const controlsRef = useRef(controls)
-  controlsRef.current = controls
-
-  useEffect(() => {
-    const el = gl.domElement
-    const show = (pts: Vector3[], normal: Vector3) => {
-      const node = mesh.current
-      if (!node) return
-      const ribbon = brushRibbon(resample(soften(pts)), normal, new Color('#d4537a'), new Color('#fff6ef'), 1)
-      if (!ribbon) return
-      scratch.current?.dispose()
-      scratch.current = ribbon
-      node.geometry = ribbon
-      node.visible = true
-    }
-    const hide = () => {
-      if (mesh.current) mesh.current.visible = false
-    }
-    const down = (event: PointerEvent) => {
-      if (event.button !== 0) return
-      const store = useStore.getState()
-      const vase = store.vases.find((item) => item.id === store.selectedVaseId)
-      if (!vase) return
-      const rect = el.getBoundingClientRect()
-      pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1)
-      raycaster.setFromCamera(pointer, camera)
-      const hits = raycaster.intersectObjects(scene.children, true)
-      if (hits.some((item) => item.object.userData.keep === 'jar')) return
-
-      const pose = poseOf(vase.id, vase.home)
-      const mouth = new Vector3(0, metricsFor(vase).mouthY, 0).applyEuler(new Euler(pose.rotX, 0, pose.rotZ))
-      const anchor = new Vector3(pose.x, travelY(vase.id, 0.045), pose.z).add(mouth)
-      const normal = new Vector3()
-      camera.getWorldDirection(normal)
-      plane.setFromNormalAndCoplanarPoint(normal, anchor)
-      if (!raycaster.ray.intersectPlane(plane, hit) || hit.distanceTo(anchor) > 2.4) return
-
-      event.stopImmediatePropagation()
-      const orbit = controlsRef.current as { enabled?: boolean } | null
-      if (orbit) orbit.enabled = false
-      warmAudio()
-      document.body.style.cursor = 'crosshair'
-      const pts = [hit.clone()]
-      const start = { x: event.clientX, y: event.clientY }
-
-      const move = (ev: PointerEvent) => {
-        const box = el.getBoundingClientRect()
-        pointer.set(((ev.clientX - box.left) / box.width) * 2 - 1, -((ev.clientY - box.top) / box.height) * 2 + 1)
-        raycaster.setFromCamera(pointer, camera)
-        if (!raycaster.ray.intersectPlane(plane, hit) || hit.distanceTo(anchor) > 2.4) return
-        const prev = pts[pts.length - 1]
-        if (prev.distanceTo(hit) < 0.012) return
-        pts.push(hit.clone())
-        show(pts, normal)
-      }
-      const up = (ev: PointerEvent) => {
-        window.removeEventListener('pointermove', move)
-        window.removeEventListener('pointerup', up)
-        window.removeEventListener('pointercancel', up)
-        if (orbit) orbit.enabled = true
-        hide()
-        const moved = Math.hypot(ev.clientX - start.x, ev.clientY - start.y)
-        if (moved < 6 || pts.length < 2) {
-          document.body.style.cursor = ''
-          useStore.getState().clearSelection()
-          return
-        }
-        const inverse = bouquetFrame(vase).invert()
-        const localPts = pts.map((point) => {
-          const next = point.clone().applyMatrix4(inverse)
-          return [Math.round(next.x * 1000) / 1000, Math.round(next.y * 1000) / 1000, Math.round(next.z * 1000) / 1000] as [
-            number,
-            number,
-            number,
-          ]
-        })
-        const localNormal = normal.clone().transformDirection(inverse).normalize()
-        const drawn = useStore.getState().drawOn(vase.id, localPts, [
-          Math.round(localNormal.x * 1000) / 1000,
-          Math.round(localNormal.y * 1000) / 1000,
-          Math.round(localNormal.z * 1000) / 1000,
-        ])
-        document.body.style.cursor = 'crosshair'
-        toast(drawn.fresh ? describePlant(drawn.plant) : 'Another line joined the bunch')
-      }
-      window.addEventListener('pointermove', move)
-      window.addEventListener('pointerup', up)
-      window.addEventListener('pointercancel', up)
-    }
-    el.addEventListener('pointerdown', down, true)
-    return () => {
-      el.removeEventListener('pointerdown', down, true)
-      scratch.current?.dispose()
-    }
-  }, [camera, gl, hit, plane, pointer, raycaster, scene])
-
-  return <mesh ref={mesh} visible={false} material={petalMaterial} frustumCulled={false} raycast={() => null} />
 }
 
 function Vases() {
@@ -739,11 +648,11 @@ export function Scene() {
         <directionalLight position={[4.5, 7.5, 2.5]} intensity={2.2} color="#fff4e5" />
         <directionalLight position={[-4, 3.2, -2]} intensity={0.7} color="#ffc2d8" />
         <Simulation />
+        <ViewPlane />
         <BreezeField />
         <Cloth />
         <Table />
         <Vases />
-        <AirSketch />
         <ContactShadows position={[0, 0.045, 0]} opacity={0.34} scale={12} blur={2.5} far={2.4} color="#c47b86" />
         <OrbitControls
           makeDefault

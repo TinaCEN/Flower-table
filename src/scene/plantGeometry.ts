@@ -518,9 +518,9 @@ export function buildSketch(plant: Plant, stroke: SketchStroke) {
   const petalColor = new Color(plant.petal)
   const alt = new Color(plant.petalAlt)
   const center = new Color(plant.center)
-  const body = petalColor.clone().lerp(stem, 0.22)
-  const edge = petalColor.clone().lerp(new Color('#fff6ef'), 0.78)
-  const line = brushRibbon(pts, normal, body, edge, 1)
+  const body = stem.clone().lerp(petalColor, 0.18)
+  const edge = stem.clone().lerp(new Color('#f4efe4'), 0.55)
+  const line = brushRibbon(pts, normal, body, edge, 1, 0.07)
   const lineGeos = line ? [line] : []
   const bloomGeos: BufferGeometry[] = []
 
@@ -531,7 +531,7 @@ export function buildSketch(plant: Plant, stroke: SketchStroke) {
     for (const spot of spots) {
       const origin = spot.at.clone().addScaledVector(normal, 0.05 * plant.spread)
       const yaw = Math.atan2(spot.tangent.x, spot.tangent.z)
-      const scale = (0.85 + rng() * 0.25) * (0.82 + plant.height * 0.4)
+      const scale = (0.48 + rng() * 0.12) * (0.75 + plant.height * 0.28)
       if (plant.kind === 'grass') {
         blade(bloomGeos, origin, yaw, (0.22 + rng() * 0.28) * plant.height, stem.clone().lerp(petalColor, 0.2), rng() * 20)
       } else if (plant.kind === 'succulent') {
