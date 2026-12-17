@@ -223,19 +223,21 @@ function JarCount({ value, onChange }: { value: number; onChange: (count: number
   const pick = (clientX: number) => {
     const rect = track.current?.getBoundingClientRect()
     if (!rect || rect.width === 0) return
-    const t = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width))
-    onChange(6 + Math.round(t * 2))
+    const pad = 16
+    const span = Math.max(1, rect.width - pad * 2)
+    const t = Math.min(1, Math.max(0, (clientX - rect.left - pad) / span))
+    onChange(1 + Math.round(t * 7))
   }
   return (
     <div
       ref={track}
       role="slider"
       aria-label="Number of jars"
-      aria-valuemin={6}
+      aria-valuemin={1}
       aria-valuemax={8}
       aria-valuenow={value}
       tabIndex={0}
-      className="relative h-11 w-40 cursor-ew-resize touch-none"
+      className="relative h-11 w-44 cursor-ew-resize touch-none"
       onPointerDown={(event) => {
         warmAudio()
         event.currentTarget.setPointerCapture(event.pointerId)
@@ -246,13 +248,13 @@ function JarCount({ value, onChange }: { value: number; onChange: (count: number
       }}
       onKeyDown={(event) => {
         if (event.key === 'ArrowRight' || event.key === 'ArrowUp') onChange(Math.min(8, value + 1))
-        if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') onChange(Math.max(6, value - 1))
+        if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') onChange(Math.max(1, value - 1))
       }}
     >
       <div className="absolute top-1/2 right-4 left-4 h-px -translate-y-1/2 bg-[#7a3044]" />
       <div
         className="absolute top-1/2 grid size-9 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-[#c4a36a] bg-[#fbf6ec] text-xl leading-none text-[#7a3044] shadow-[0_1px_0_#e7d7c4]"
-        style={{ left: `calc(1rem + ${(value - 6) / 2} * (100% - 2rem))` }}
+        style={{ left: `calc(1rem + ${(value - 1) / 7} * (100% - 2rem))` }}
       >
         {value}
       </div>
@@ -267,6 +269,7 @@ export function Hud() {
   const setCloth = useStore((state) => state.setCloth)
   const vaseCount = useStore((state) => state.vaseCount)
   const setVaseCount = useStore((state) => state.setVaseCount)
+  const refreshJars = useStore((state) => state.refreshJars)
   const bloomAll = useStore((state) => state.bloomAll)
   const clearPlants = useStore((state) => state.clearPlants)
   const clearSelection = useStore((state) => state.clearSelection)
@@ -307,6 +310,17 @@ export function Hud() {
               if (count !== vaseCount) setVaseCount(count)
             }}
           />
+          <Button
+            variant="outline"
+            className="paper-button"
+            onClick={() => {
+              warmAudio()
+              refreshJars()
+              toast('A new set of jars')
+            }}
+          >
+            Refresh the jars
+          </Button>
           <Button
             variant="outline"
             className="paper-button"

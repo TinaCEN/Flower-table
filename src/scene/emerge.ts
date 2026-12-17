@@ -12,8 +12,18 @@ type Travel = {
 
 const motions = new Map<string, Travel>()
 const nudges: string[] = []
+const rising = new Set<string>()
 let wave = 0
 let waveAt = 0
+
+export function queueRise(ids: string[]) {
+  rising.clear()
+  for (const id of ids) rising.add(id)
+}
+
+export function takeRise(id: string) {
+  return rising.delete(id)
+}
 
 export function beginTravel(id: string, from: number, to: number) {
   const now = performance.now()

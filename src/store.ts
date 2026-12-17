@@ -2,8 +2,9 @@ import { create } from 'zustand'
 import { CLOTH_COLORS, CLOTH_PATTERNS, type ClothPattern } from '@/lib/colors'
 import { countRange, KIND_META, sprout } from '@/lib/plants'
 import { randSeed } from '@/lib/random'
-import { repaintVase } from '@/lib/textures'
-import { fillBench, makeVases, SHAPE_NAME } from '@/lib/vases'
+import { disposeVaseArt, repaintVase } from '@/lib/textures'
+import { disposeVaseGeometries, fillBench, makeVases, SHAPE_NAME } from '@/lib/vases'
+import { queueRise } from '@/scene/emerge'
 import type { Medium, Plant, PlantKind, SketchStroke, Stroke, Vase } from '@/types'
 
 const KEY = 'flower-table-v1'
@@ -36,6 +37,7 @@ type State = Data & {
   bloomAll: () => void
   clearPlants: () => void
   setVaseCount: (count: number) => void
+  refreshJars: () => void
   moveVase: (id: string, x: number, z: number) => void
   placeVases: (homes: Record<string, [number, number]>) => void
 }
@@ -88,7 +90,7 @@ function load(): Data | null {
     const raw = localStorage.getItem(KEY)
     if (!raw) return null
     const data = JSON.parse(raw) as Partial<Data>
-    if (!Array.isArray(data.vases) || data.vases.length < 6 || data.vases.length > 8) return null
+    if (!Array.isArray(data.vases) || data.vases.length < 1 || data.vases.length > 8) return null
     const vases = data.vases.filter((vase): vase is Vase => {
       if (!vase || typeof vase !== 'object') return false
       const shape = (vase as Vase).shape
@@ -111,7 +113,7 @@ function load(): Data | null {
     return {
       clothPattern: isPattern(data.clothPattern) ? data.clothPattern : 'gingham',
       clothColor: color,
-      vaseCount: Math.max(6, Math.min(8, count)),
+      vaseCount: Math.max(1, Math.min(8, count)),
       vases: fillBench(vases, randSeed()),
       plants,
       strokes: data.strokes && typeof data.strokes === 'object' ? data.strokes : {},
@@ -257,8 +259,25 @@ export const useStore = create<State>((set, get) => ({
       })
       return changed ? { vases } : state
     }),
+  refreshJars: () => {
+    disposeVaseGeometries()
+    disposeVaseArt()
+    const count = Math.max(1, Math.min(8, get().vaseCount))
+    const seed = randSeed()
+    const vases = fillBench(makeVases(count, seed), seed + 17)
+    queueRise(vases.slice(0, count).map((vase) => vase.id))
+    set({
+      vases,
+      vaseCount: count,
+      plants: [],
+      strokes: {},
+      selectedVaseId: null,
+      selectedPlantId: null,
+      clothOpen: false,
+    })
+  },
   setVaseCount: (count) => {
-    const next = Math.max(6, Math.min(8, Math.round(count)))
+    const next = Math.max(1, Math.min(8, Math.round(count)))
     set((state) => {
       const vases = state.vases.length >= 8 ? state.vases : fillBench(state.vases, randSeed())
       const visible = new Set(vases.slice(0, next).map((vase) => vase.id))

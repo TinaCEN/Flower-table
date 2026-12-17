@@ -22,7 +22,7 @@ import { clampSpot, heldJar, holdJar, relaxCrowd } from '@/lib/crowd'
 import { collarOf, crowdBody, metricsFor } from '@/lib/vases'
 import { pushGust, stepBreeze, windAt } from '@/scene/breeze'
 import { CLOTH_DEPTH, CLOTH_SEG_X, CLOTH_SEG_Z, CLOTH_WIDTH, createCloth } from '@/scene/clothSim'
-import { beginTravel, flushNudges, travelY } from '@/scene/emerge'
+import { beginTravel, flushNudges, takeRise, travelY } from '@/scene/emerge'
 import { bumpMouth, chime, nudgeVase, poseOf, relocate, stepPhysics, syncBodies, warmAudio } from '@/scene/physics'
 import { brushRibbon, resample, soften } from '@/scene/brush'
 import { petalMaterial } from '@/scene/paint'
@@ -433,6 +433,7 @@ function VaseMesh({ vase, shown }: { vase: Vase; shown: boolean }) {
     const node = ref.current
     if (!node) return
     const buried = -metrics.mouthY - 0.06
+    if (shown && takeRise(vase.id)) beginTravel(vase.id, buried, 0.045)
     if (wasShown.current !== null && wasShown.current !== shown) beginTravel(vase.id, wasShown.current ? 0.045 : buried, shown ? 0.045 : buried)
     wasShown.current = shown
     const pose = poseOf(vase.id, vase.home)
