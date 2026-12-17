@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { ContactShadows, OrbitControls } from '@react-three/drei'
+import { OrbitControls } from '@react-three/drei'
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import {
+  CanvasTexture,
+  CircleGeometry,
   Color,
   DoubleSide,
+  MeshBasicMaterial,
   Plane,
   PlaneGeometry,
   Raycaster,
@@ -322,6 +325,39 @@ function Table() {
   )
 }
 
+const SHADOW_Y = 0.032
+
+const jarShadow = (() => {
+  const canvas = document.createElement('canvas')
+  canvas.width = 128
+  canvas.height = 128
+  const ctx = canvas.getContext('2d')
+  if (ctx) {
+    const fade = ctx.createRadialGradient(64, 64, 4, 64, 64, 62)
+    fade.addColorStop(0, '#ffffff')
+    fade.addColorStop(0.45, '#6e6e6e')
+    fade.addColorStop(1, '#000000')
+    ctx.fillStyle = fade
+    ctx.fillRect(0, 0, 128, 128)
+  }
+  const map = new CanvasTexture(canvas)
+  map.needsUpdate = true
+  return {
+    geometry: new CircleGeometry(1, 40),
+    material: new MeshBasicMaterial({
+      color: '#8d4d5c',
+      opacity: 0.7,
+      alphaMap: map,
+      transparent: true,
+      depthWrite: false,
+      toneMapped: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -4,
+    }),
+  }
+})()
+
 function radiusAt(pts: Vector2[], y: number) {
   let best = pts[0]?.x ?? 0.1
   let gap = Infinity
@@ -497,7 +533,10 @@ function PotFill({ pts, square, floor, plant }: { pts: Vector2[]; square: boolea
 
 function VaseMesh({ vase, shown }: { vase: Vase; shown: boolean }) {
   const ref = useRef<Group>(null)
+  const lean = useRef<Group>(null)
+  const shadow = useRef<Mesh>(null)
   const metrics = useMemo(() => metricsFor(vase), [vase])
+  const shadowRadius = useMemo(() => collarOf(vase).bellyR * (vase.squish > 1 ? 1.2 : 1.08), [vase])
   const strokes = useStore((state) => state.strokes[vase.id])
   const texture = useMemo(() => ensureVaseTexture(vase, strokes ?? []), [strokes, vase])
   const plant = useStore((state) => state.plants.find((item) => item.vaseId === vase.id))
@@ -513,9 +552,20 @@ function VaseMesh({ vase, shown }: { vase: Vase; shown: boolean }) {
     if (wasShown.current !== null && wasShown.current !== shown) beginTravel(vase.id, wasShown.current ? 0.045 : buried, shown ? 0.045 : buried)
     wasShown.current = shown
     const pose = poseOf(vase.id, vase.home)
-    node.position.set(pose.x, travelY(vase.id, shown ? 0.045 : buried), pose.z)
-    node.rotation.set(pose.rotX, 0, pose.rotZ)
-    node.scale.set(1 + pose.squash, 1 - pose.squash * 2, 1 + pose.squash)
+    const rise = travelY(vase.id, shown ? 0.045 : buried)
+    node.position.set(pose.x, rise, pose.z)
+    const body = lean.current
+    if (body) {
+      body.rotation.set(pose.rotX, 0, pose.rotZ)
+      body.scale.set(1 + pose.squash, 1 - pose.squash * 2, 1 + pose.squash)
+    }
+    const blot = shadow.current
+    if (blot) {
+      const emerge = shown ? Math.min(1, Math.max(0, (rise + 0.02) / 0.07)) : 0
+      blot.visible = emerge > 0.04
+      blot.scale.set(shadowRadius * emerge, shadowRadius * emerge, 1)
+      blot.position.y = SHADOW_Y - rise
+    }
   })
 
   const square = vase.squish > 1
@@ -523,6 +573,15 @@ function VaseMesh({ vase, shown }: { vase: Vase; shown: boolean }) {
 
   return (
     <group ref={ref}>
+      <mesh
+        ref={shadow}
+        geometry={jarShadow.geometry}
+        material={jarShadow.material}
+        rotation={[-Math.PI / 2, 0, 0]}
+        renderOrder={-1}
+        raycast={() => null}
+      />
+      <group ref={lean}>
       <group
         rotation={[0, vase.yaw, 0]}
         onPointerOver={(event) => {
@@ -564,6 +623,7 @@ function VaseMesh({ vase, shown }: { vase: Vase; shown: boolean }) {
           </mesh>
         )}
       </group>
+      </group>
     </group>
   )
 }
@@ -601,7 +661,6 @@ export function Scene() {
         <Cloth />
         <Table />
         <Vases />
-        <ContactShadows position={[0, 0.045, 0]} opacity={0.34} scale={12} blur={2.5} far={2.4} color="#c47b86" />
         <OrbitControls
           makeDefault
           target={[0, 0.15, 0]}
