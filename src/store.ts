@@ -192,8 +192,7 @@ export const useStore = create<State>((set, get) => ({
       }))
       return { plant, fresh: true }
     }
-    const paths = [...(existing.paths ?? []), path].slice(-6)
-    const plant = { ...existing, paths }
+    const plant = { ...existing, paths: [path] }
     set((state) => ({
       plants: state.plants.map((item) => (item.vaseId === vaseId ? plant : item)),
       selectedVaseId: vaseId,

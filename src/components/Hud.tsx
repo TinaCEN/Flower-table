@@ -291,10 +291,10 @@ export function Hud() {
           <h1 className="font-heading text-[2.65rem] leading-none text-[#7a3044]">Meadow Table</h1>
           <p className="mt-2 line-clamp-3 text-lg leading-snug text-[#8a5360] sm:line-clamp-none">
             {vase && !plant
-              ? 'Draw on the white pad. The line grows out of this jar. Hold the jar to drag it.'
+              ? 'Draw a petal on the pad. The stems grow as usual, and the flowers take that shape. Hold the jar to drag it.'
               : plant
-                ? 'Draw another line on the pad and it joins the bunch. Hold the jar, or the flowers, to slide it.'
-                : 'Tap a jar, then draw on the pad beside it. Hold a jar to slide it. Tug a hem, or sweep the flowers and they lean.'}
+                ? 'Draw again to change the petals. The stems stay put. Hold the jar, or the flowers, to slide it.'
+                : 'Tap a jar, then draw a petal on the pad. The stems are their own. Hold a jar to slide it. Tug a hem, or sweep the flowers and they lean.'}
           </p>
         </div>
         <div className="pointer-events-auto flex flex-col items-end gap-2">
@@ -399,7 +399,7 @@ export function Hud() {
               <PlantEditor plant={plant} />
             ) : (
               <div className="rounded-[0.4rem] bg-[#fffdfb] px-3 py-3 text-lg leading-snug text-[#8a5360] shadow-[inset_0_0_0_1px_#eadcc4]">
-                This {vaseTitle(vase).toLowerCase()} is selected. Draw a loose line on the pad. Let go, and a plant grows from the jar along that line.
+                This {vaseTitle(vase).toLowerCase()} is selected. Draw a petal. The stems grow on their own, and every flower uses that shape.
               </div>
             )}
             <Button

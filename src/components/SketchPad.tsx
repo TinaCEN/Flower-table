@@ -1,19 +1,14 @@
 import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react'
-import { sketchToStem, type FlatPoint } from '@/lib/sketch'
+import { sketchToPetal, type FlatPoint } from '@/lib/sketch'
 import { useStore } from '@/store'
 
 function paintBoard(ctx: CanvasRenderingContext2D, width: number, height: number) {
   ctx.fillStyle = '#fffdfb'
   ctx.fillRect(0, 0, width, height)
-  ctx.strokeStyle = '#eadcc4'
-  ctx.lineWidth = 1.5
-  ctx.beginPath()
-  ctx.ellipse(width / 2, height - 22, 26, 9, 0, Math.PI, 0)
-  ctx.stroke()
   ctx.fillStyle = '#c4a36a'
   ctx.font = '15px "Patrick Hand", cursive'
   ctx.textAlign = 'center'
-  ctx.fillText('grows from here', width / 2, height - 8)
+  ctx.fillText('draw a petal', width / 2, height - 8)
 }
 
 function paintInk(ctx: CanvasRenderingContext2D, ink: FlatPoint[]) {
@@ -77,7 +72,7 @@ export function SketchPad({ vaseId }: { vaseId: string }) {
     <div className="space-y-2">
       <div className="flex items-baseline justify-between px-1">
         <p className="text-lg leading-none text-[#7a3044]">Sketchpad</p>
-        <p className="text-base leading-none text-[#c48996]">a loose line</p>
+        <p className="text-base leading-none text-[#c48996]">petal shape</p>
       </div>
       <canvas
         ref={canvasRef}
@@ -100,9 +95,8 @@ export function SketchPad({ vaseId }: { vaseId: string }) {
           if (!drawing.current) return
           drawing.current = false
           const rect = event.currentTarget.getBoundingClientRect()
-          const yaw = useStore.getState().vases.find((vase) => vase.id === vaseId)?.yaw ?? 0
-          const stem = sketchToStem(ink.current, rect.width, rect.height, yaw)
-          if (stem) useStore.getState().drawOn(vaseId, stem.pts, stem.normal)
+          const petal = sketchToPetal(ink.current, rect.width, rect.height)
+          if (petal) useStore.getState().drawOn(vaseId, petal.pts, petal.normal)
           fade.current = 0.02
         }}
         onPointerCancel={() => {

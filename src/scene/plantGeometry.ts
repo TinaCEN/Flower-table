@@ -11,8 +11,7 @@ import {
 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { mulberry32, type Rng } from '@/lib/random'
-import type { Plant, PlantKind, SketchStroke } from '@/types'
-import { brushRibbon, resample, soften } from '@/scene/brush'
+import type { Plant, PlantKind } from '@/types'
 import { wash } from '@/scene/paint'
 
 const unit = new Vector3(1, 1, 1)
@@ -107,6 +106,98 @@ function petal(
   )
 }
 
+type PetalOutline = { pts: [number, number][]; closed: boolean }
+
+function petalOutline(plant: Plant): PetalOutline | null {
+  const stroke = plant.paths[plant.paths.length - 1]
+  if (!stroke || stroke.normal[2] !== 1 || stroke.pts.length < 2) return null
+  return {
+    pts: stroke.pts.map((point) => [point[0], point[1]]),
+    closed: stroke.normal[0] > 0.5,
+  }
+}
+
+function drawnPetal(
+  geos: BufferGeometry[],
+  frame: Matrix4,
+  length: number,
+  outline: PetalOutline,
+  base: Color,
+  tip: Color,
+  seed: number,
+) {
+  const src = outline.pts
+  if (src.length < 2) return
+  const positions: number[] = []
+  const colors: number[] = []
+  const push = (point: Vector3, color: Color) => {
+    positions.push(point.x, point.y, point.z)
+    colors.push(color.r, color.g, color.b)
+  }
+  const at = (along: number, side: number) => {
+    const x = along * length
+    const z = side * length
+    const y = -length * 0.14 * along * along * (1 - Math.min(1, Math.abs(side) * 1.4) * 0.35)
+    return new Vector3(x, y, z)
+  }
+  if (outline.closed && src.length >= 3) {
+    let cx = 0
+    let cz = 0
+    for (const [along, side] of src) {
+      cx += along
+      cz += side
+    }
+    cx /= src.length
+    cz /= src.length
+    const center = at(cx, cz)
+    for (let i = 0; i < src.length; i++) {
+      const a = src[i]
+      const b = src[(i + 1) % src.length]
+      const u = (a[0] + b[0]) * 0.5
+      push(center, wash(base, tip, u * 0.35, 0, seed))
+      push(at(a[0], a[1]), wash(base, tip, a[0], 0.8, seed + i))
+      push(at(b[0], b[1]), wash(base, tip, b[0], 0.8, seed + i + 1))
+    }
+  } else {
+    const left: Vector3[] = []
+    const right: Vector3[] = []
+    const mark: number[] = []
+    let carried = new Vector3(0, 0, 1)
+    for (let i = 0; i < src.length; i++) {
+      const u = i / (src.length - 1)
+      const prev = src[Math.max(0, i - 1)]
+      const next = src[Math.min(src.length - 1, i + 1)]
+      const tangent = new Vector3(next[0] - prev[0], 0, next[1] - prev[1])
+      if (tangent.lengthSq() < 1e-8) tangent.set(1, 0, 0)
+      else tangent.normalize()
+      const side = new Vector3(-tangent.z, 0, tangent.x)
+      if (side.dot(carried) < 0) side.negate()
+      carried = side
+      const half = 0.2 * Math.sin(Math.PI * u) ** 0.62
+      const center = at(src[i][0], src[i][1])
+      left.push(center.clone().addScaledVector(side, half * length))
+      right.push(center.clone().addScaledVector(side, -half * length))
+      mark.push(u)
+    }
+    for (let i = 0; i < src.length - 1; i++) {
+      const u = mark[i]
+      push(left[i], wash(base, tip, u, 0.85, seed))
+      push(right[i], wash(base, tip, u, -0.85, seed))
+      push(right[i + 1], wash(base, tip, mark[i + 1], -0.85, seed))
+      push(left[i], wash(base, tip, u, 0.85, seed))
+      push(right[i + 1], wash(base, tip, mark[i + 1], -0.85, seed))
+      push(left[i + 1], wash(base, tip, mark[i + 1], 0.85, seed))
+    }
+  }
+  if (positions.length < 9) return
+  const geometry = new BufferGeometry()
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3))
+  geometry.setAttribute('color', new BufferAttribute(new Float32Array(colors), 3))
+  geometry.applyMatrix4(frame)
+  geometry.computeVertexNormals()
+  geos.push(geometry)
+}
+
 function placePetal(
   geos: BufferGeometry[],
   bloom: Matrix4,
@@ -121,11 +212,17 @@ function placePetal(
   seed: number,
   notch = 0,
   pointed = false,
+  outline: PetalOutline | null = null,
 ) {
   const dir = new Vector3(Math.cos(angle), lift, Math.sin(angle)).normalize()
   const rotation = new Quaternion().setFromUnitVectors(axisX, dir)
   const local = new Matrix4().compose(dir.clone().multiplyScalar(length * 0.02), rotation, unit)
-  petal(geos, bloom.clone().multiply(local), length, width, curl, cup, base, tip, seed, notch, pointed)
+  const frame = bloom.clone().multiply(local)
+  if (outline) {
+    drawnPetal(geos, frame, length, outline, base, tip, seed)
+    return
+  }
+  petal(geos, frame, length, width, curl, cup, base, tip, seed, notch, pointed)
 }
 
 function florets(geos: BufferGeometry[], frame: Matrix4, radius: number, color: Color, seed: number) {
@@ -253,6 +350,7 @@ function openBloom(
   width: number,
   notch = 0,
   withDisc = true,
+  outline: PetalOutline | null = null,
 ) {
   const frame = flowerFrame(origin, 0.18 + rng() * 0.28, yaw)
   for (let i = 0; i < count; i++) {
@@ -270,12 +368,23 @@ function openBloom(
       petalColor.clone().lerp(new Color('#fff6ee'), 0.55),
       rng() * 20,
       notch,
+      false,
+      outline,
     )
   }
   if (withDisc) florets(geos, frame, length * 0.28, center, rng() * 10)
 }
 
-function tulip(geos: BufferGeometry[], rng: Rng, origin: Vector3, yaw: number, petalColor: Color, alt: Color, scale: number) {
+function tulip(
+  geos: BufferGeometry[],
+  rng: Rng,
+  origin: Vector3,
+  yaw: number,
+  petalColor: Color,
+  alt: Color,
+  scale: number,
+  outline: PetalOutline | null = null,
+) {
   const frame = flowerFrame(origin, 0.08 + rng() * 0.12, yaw)
   for (let i = 0; i < 6; i++) {
     const angle = (i / 6) * Math.PI * 2
@@ -293,11 +402,22 @@ function tulip(geos: BufferGeometry[], rng: Rng, origin: Vector3, yaw: number, p
       rng() * 20,
       0,
       true,
+      outline,
     )
   }
 }
 
-function ranunculus(geos: BufferGeometry[], rng: Rng, origin: Vector3, yaw: number, petalColor: Color, alt: Color, center: Color, scale: number) {
+function ranunculus(
+  geos: BufferGeometry[],
+  rng: Rng,
+  origin: Vector3,
+  yaw: number,
+  petalColor: Color,
+  alt: Color,
+  center: Color,
+  scale: number,
+  outline: PetalOutline | null = null,
+) {
   const frame = flowerFrame(origin, 0.25 + rng() * 0.25, yaw)
   for (let i = 0; i < 16; i++) {
     const layer = i % 4
@@ -314,25 +434,41 @@ function ranunculus(geos: BufferGeometry[], rng: Rng, origin: Vector3, yaw: numb
       i % 3 === 0 ? alt : petalColor,
       petalColor.clone().lerp(new Color('#fff7f1'), 0.5),
       rng() * 20,
+      0,
+      false,
+      outline,
     )
   }
   florets(geos, frame, 0.05 * scale, center, rng() * 8)
 }
 
-function anthurium(geos: BufferGeometry[], rng: Rng, origin: Vector3, yaw: number, petalColor: Color, center: Color, scale: number) {
+function anthurium(
+  geos: BufferGeometry[],
+  rng: Rng,
+  origin: Vector3,
+  yaw: number,
+  petalColor: Color,
+  center: Color,
+  scale: number,
+  outline: PetalOutline | null = null,
+) {
   const frame = flowerFrame(origin, 0.9 + rng() * 0.25, yaw)
   const spathe = frame.clone().multiply(new Matrix4().makeRotationZ(0.4))
-  petal(
-    geos,
-    spathe,
-    0.26 * scale,
-    0.18 * scale,
-    0.05,
-    0.03 * scale,
-    petalColor,
-    petalColor.clone().lerp(new Color('#fff6f2'), 0.45),
-    rng() * 20,
-  )
+  if (outline) {
+    drawnPetal(geos, spathe, 0.26 * scale, outline, petalColor, petalColor.clone().lerp(new Color('#fff6f2'), 0.45), rng() * 20)
+  } else {
+    petal(
+      geos,
+      spathe,
+      0.26 * scale,
+      0.18 * scale,
+      0.05,
+      0.03 * scale,
+      petalColor,
+      petalColor.clone().lerp(new Color('#fff6f2'), 0.45),
+      rng() * 20,
+    )
+  }
   stemTube(
     geos,
     origin.clone(),
@@ -344,7 +480,15 @@ function anthurium(geos: BufferGeometry[], rng: Rng, origin: Vector3, yaw: numbe
   )
 }
 
-function succulent(geos: BufferGeometry[], rng: Rng, origin: Vector3, scale: number, base: Color, tip: Color) {
+function succulent(
+  geos: BufferGeometry[],
+  rng: Rng,
+  origin: Vector3,
+  scale: number,
+  base: Color,
+  tip: Color,
+  outline: PetalOutline | null = null,
+) {
   const leaves = 16
   for (let i = 0; i < leaves; i++) {
     const t = i / leaves
@@ -355,17 +499,21 @@ function succulent(geos: BufferGeometry[], rng: Rng, origin: Vector3, scale: num
       0.35 + t * 0.55,
       angle,
     )
-    petal(
-      geos,
-      frame,
-      (0.08 + t * 0.1) * scale,
-      (0.045 + t * 0.02) * scale,
-      0.02,
-      0.045 * scale,
-      base,
-      tip.clone().lerp(new Color('#f6d5c8'), t * 0.45),
-      rng() * 20,
-    )
+    if (outline) {
+      drawnPetal(geos, frame, (0.08 + t * 0.1) * scale, outline, base, tip.clone().lerp(new Color('#f6d5c8'), t * 0.45), rng() * 20)
+    } else {
+      petal(
+        geos,
+        frame,
+        (0.08 + t * 0.1) * scale,
+        (0.045 + t * 0.02) * scale,
+        0.02,
+        0.045 * scale,
+        base,
+        tip.clone().lerp(new Color('#f6d5c8'), t * 0.45),
+        rng() * 20,
+      )
+    }
   }
 }
 
@@ -392,26 +540,27 @@ function addBloom(
   alt: Color,
   center: Color,
   scale: number,
+  outline: PetalOutline | null = null,
 ) {
   switch (kind) {
     case 'tulip':
-      tulip(geos, rng, origin, yaw, petalColor, alt, scale)
+      tulip(geos, rng, origin, yaw, petalColor, alt, scale, outline)
       break
     case 'ranunculus':
-      ranunculus(geos, rng, origin, yaw, petalColor, alt, center, scale)
+      ranunculus(geos, rng, origin, yaw, petalColor, alt, center, scale, outline)
       break
     case 'anthurium':
-      anthurium(geos, rng, origin, yaw, petalColor, center, scale)
+      anthurium(geos, rng, origin, yaw, petalColor, center, scale, outline)
       break
     case 'gerbera':
-      openBloom(geos, rng, origin, yaw, petalColor, alt, center, 16, 0.16 * scale, 0.038 * scale)
-      openBloom(geos, rng, origin.clone().add(new Vector3(0, 0.01, 0)), yaw + 0.2, petalColor, alt, center, 10, 0.09 * scale, 0.03 * scale, 0, false)
+      openBloom(geos, rng, origin, yaw, petalColor, alt, center, 16, 0.16 * scale, 0.038 * scale, 0, true, outline)
+      openBloom(geos, rng, origin.clone().add(new Vector3(0, 0.01, 0)), yaw + 0.2, petalColor, alt, center, 10, 0.09 * scale, 0.03 * scale, 0, false, outline)
       break
     case 'cosmos':
-      openBloom(geos, rng, origin, yaw, petalColor, alt, center, 8, 0.18 * scale, 0.07 * scale, 0.28)
+      openBloom(geos, rng, origin, yaw, petalColor, alt, center, 8, 0.18 * scale, 0.07 * scale, 0.28, true, outline)
       break
     case 'daisy':
-      openBloom(geos, rng, origin, yaw, petalColor, alt, center, 14, 0.15 * scale, 0.072 * scale)
+      openBloom(geos, rng, origin, yaw, petalColor, alt, center, 14, 0.15 * scale, 0.072 * scale, 0, true, outline)
       break
     default:
       break
@@ -425,6 +574,7 @@ export function buildBouquet(plant: Plant, mouthR: number) {
   const alt = new Color(plant.petalAlt)
   const center = new Color(plant.center)
   const stem = new Color(plant.stem)
+  const outline = petalOutline(plant)
 
   if (plant.kind === 'succulent') {
     const n = Math.max(1, Math.min(5, plant.count))
@@ -433,7 +583,7 @@ export function buildBouquet(plant: Plant, mouthR: number) {
       const rad = i === 0 ? 0 : mouthR * 0.55 * plant.spread
       const origin = new Vector3(Math.cos(angle) * rad, 0.02, Math.sin(angle) * rad)
       const scale = (i === 0 ? 1 : 0.62) * (0.75 + plant.height * 0.45)
-      succulent(geos, rng, origin, scale, stem.clone().lerp(petalColor, 0.35), stem.clone().lerp(alt, 0.55))
+      succulent(geos, rng, origin, scale, stem.clone().lerp(petalColor, 0.35), stem.clone().lerp(alt, 0.55), outline)
     }
     return pack(geos)
   }
@@ -480,84 +630,10 @@ export function buildBouquet(plant: Plant, mouthR: number) {
     }
 
     const bloomScale = (0.9 + rng() * 0.35) * (0.85 + plant.height * 0.2)
-    addBloom(geos, rng, plant.kind, top, angle, petalColor, alt, center, bloomScale)
+    addBloom(geos, rng, plant.kind, top, angle, petalColor, alt, center, bloomScale, outline)
   }
 
   return pack(geos)
-}
-
-function walk(pts: Vector3[], count: number) {
-  const mark = [0]
-  for (let i = 1; i < pts.length; i++) mark.push(mark[i - 1] + pts[i].distanceTo(pts[i - 1]))
-  const total = mark[mark.length - 1] || 1
-  const spots: { at: Vector3; tangent: Vector3 }[] = []
-  for (let k = 0; k < count; k++) {
-    const u = count === 1 ? 0.78 : 0.18 + (0.74 * k) / (count - 1)
-    const dist = total * u
-    let i = 1
-    while (i < mark.length - 1 && mark[i] < dist) i++
-    const span = mark[i] - mark[i - 1] || 1
-    const t = Math.min(1, Math.max(0, (dist - mark[i - 1]) / span))
-    const at = pts[i - 1].clone().lerp(pts[i], t)
-    const tangent = pts[i].clone().sub(pts[i - 1])
-    if (tangent.lengthSq() < 1e-8) tangent.set(0, 1, 0)
-    else tangent.normalize()
-    spots.push({ at, tangent })
-  }
-  return { spots, total }
-}
-
-export function buildSketch(plant: Plant, stroke: SketchStroke) {
-  const rng = mulberry32((plant.seed || 1) ^ stroke.born)
-  const raw = stroke.pts.map((point) => new Vector3(point[0], point[1], point[2]))
-  const pts = resample(soften(raw))
-  const normal = new Vector3(stroke.normal[0], stroke.normal[1], stroke.normal[2])
-  if (normal.lengthSq() < 1e-6) normal.set(0, 0, 1)
-  normal.normalize()
-  const stem = new Color(plant.stem)
-  const petalColor = new Color(plant.petal)
-  const alt = new Color(plant.petalAlt)
-  const center = new Color(plant.center)
-  const body = stem.clone().lerp(petalColor, 0.18)
-  const edge = stem.clone().lerp(new Color('#f4efe4'), 0.55)
-  const line = brushRibbon(pts, normal, body, edge, 1, 0.07)
-  const lineGeos = line ? [line] : []
-  const bloomGeos: BufferGeometry[] = []
-
-  if (pts.length >= 2) {
-    const room = Math.max(1, Math.round(walk(pts, 1).total / (plant.kind === 'grass' ? 0.09 : 0.2)))
-    const count = Math.max(1, Math.min(plant.kind === 'grass' ? plant.count * 2 : plant.count, room))
-    const { spots } = walk(pts, count)
-    for (const spot of spots) {
-      const origin = spot.at.clone().addScaledVector(normal, 0.05 * plant.spread)
-      const yaw = Math.atan2(spot.tangent.x, spot.tangent.z)
-      const scale = (0.48 + rng() * 0.12) * (0.75 + plant.height * 0.28)
-      if (plant.kind === 'grass') {
-        blade(bloomGeos, origin, yaw, (0.22 + rng() * 0.28) * plant.height, stem.clone().lerp(petalColor, 0.2), rng() * 20)
-      } else if (plant.kind === 'succulent') {
-        succulent(bloomGeos, rng, origin, scale, stem.clone().lerp(petalColor, 0.35), stem.clone().lerp(alt, 0.55))
-      } else if (plant.kind === 'foliage') {
-        const leafColor = stem.clone().lerp(petalColor, 0.5 + rng() * 0.25)
-        leaf(bloomGeos, origin, yaw, 0.45 + rng() * 0.3, 0.18 + rng() * 0.08, 0.08, leafColor, rng() * 20)
-      } else {
-        addBloom(bloomGeos, rng, plant.kind, origin, yaw, petalColor, alt, center, scale)
-        if (rng() < 0.65) {
-          leaf(
-            bloomGeos,
-            origin.clone().addScaledVector(spot.tangent, -0.06),
-            yaw + 0.6,
-            0.9,
-            0.1,
-            0.04,
-            stem.clone().lerp(petalColor, 0.15),
-            rng() * 20,
-          )
-        }
-      }
-    }
-  }
-
-  return { line: pack(lineGeos), blooms: pack(bloomGeos) }
 }
 
 function pack(geos: BufferGeometry[]) {

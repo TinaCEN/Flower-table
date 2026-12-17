@@ -13,7 +13,6 @@ import {
   type Mesh,
 } from 'three'
 import { growthOf } from '@/lib/plants'
-import { setViewPlane } from '@/lib/view'
 import { mulberry32 } from '@/lib/random'
 import { ensureVaseTexture, makeClothBump, makeClothTexture } from '@/lib/textures'
 import { clampSpot, heldJar, holdJar, relaxCrowd } from '@/lib/crowd'
@@ -24,7 +23,7 @@ import { beginTravel, flushNudges, takeRise, travelY } from '@/scene/emerge'
 import { bumpMouth, chime, nudgeVase, poseOf, relocate, stepPhysics, syncBodies, warmAudio } from '@/scene/physics'
 import { soilMaterial, soilStyle, waterBodyMaterial, waterLevel, waterMaterial } from '@/scene/medium'
 import { petalMaterial } from '@/scene/paint'
-import { buildBouquet, buildSketch } from '@/scene/plantGeometry'
+import { buildBouquet } from '@/scene/plantGeometry'
 import { useStore } from '@/store'
 import type { Plant, Vase } from '@/types'
 
@@ -112,16 +111,6 @@ function useHoldOrbit() {
     }
     window.addEventListener('pointerup', release)
   }
-}
-
-const look = new Vector3()
-
-function ViewPlane() {
-  useFrame(({ camera }) => {
-    camera.getWorldDirection(look)
-    setViewPlane(look.x, look.z)
-  })
-  return null
 }
 
 function presentVases() {
@@ -347,12 +336,11 @@ function radiusAt(pts: Vector2[], y: number) {
 }
 
 function Bouquet({ plant, mouthR, home, vase }: { plant: Plant; mouthR: number; home: [number, number]; vase: Vase }) {
-  const drawn = plant.paths.length > 0
   const ref = useRef<Group>(null)
   const lean = useRef({ x: 0, z: 0 })
   const arm = useArmDrag(vase)
-  const geometry = useMemo(() => (drawn ? null : buildBouquet(plant, mouthR)), [drawn, mouthR, plant])
-  useEffect(() => () => geometry?.dispose(), [geometry])
+  const geometry = useMemo(() => buildBouquet(plant, mouthR), [mouthR, plant])
+  useEffect(() => () => geometry.dispose(), [geometry])
   const pick = (event: ThreeEvent<PointerEvent>) => {
     event.stopPropagation()
     warmAudio()
@@ -365,7 +353,7 @@ function Bouquet({ plant, mouthR, home, vase }: { plant: Plant; mouthR: number; 
   useFrame(({ clock }) => {
     const node = ref.current
     if (!node) return
-    const grown = drawn ? 1 : growthOf(plant.born)
+    const grown = growthOf(plant.born)
     const time = clock.elapsedTime
     const wind = windAt(home[0], home[1], time)
     lean.current.x += (-wind.z * 0.7 - lean.current.x) * 0.18
@@ -374,50 +362,11 @@ function Bouquet({ plant, mouthR, home, vase }: { plant: Plant; mouthR: number; 
     node.rotation.z = Math.sin(time * 1.2 + plant.seed) * 0.012 * grown + lean.current.z * grown
     node.rotation.x = Math.cos(time * 1.05 + plant.seed) * 0.01 * grown + lean.current.x * grown
   })
-  const latest = drawn ? plant.paths[plant.paths.length - 1] : null
   return (
     <group ref={ref} position={[0, 0, 0]}>
-      {drawn ? (
-        plant.paths.map((stroke, index) => (
-          <SketchBloom key={`${stroke.born}-${index}`} plant={plant} stroke={stroke} onPick={pick} />
-        ))
-      ) : (
-        <mesh geometry={geometry ?? undefined} material={petalMaterial} userData={{ keep: 'jar' }} onPointerDown={pick} />
-      )}
-      <group position={latest ? latest.pts[latest.pts.length - 1] : [0, 0, 0]}>
-        <Spark plant={latest ? { ...plant, born: latest.born } : plant} />
-      </group>
-    </group>
-  )
-}
-
-function SketchBloom({
-  plant,
-  stroke,
-  onPick,
-}: {
-  plant: Plant
-  stroke: Plant['paths'][number]
-  onPick: (event: ThreeEvent<PointerEvent>) => void
-}) {
-  const built = useMemo(() => buildSketch(plant, stroke), [plant, stroke])
-  const blooms = useRef<Group>(null)
-  useEffect(() => {
-    return () => {
-      built.line.dispose()
-      built.blooms.dispose()
-    }
-  }, [built])
-  useFrame(() => {
-    const node = blooms.current
-    if (!node) return
-    node.scale.setScalar(0.15 + 0.85 * growthOf(stroke.born))
-  })
-  return (
-    <group>
-      <mesh geometry={built.line} material={petalMaterial} userData={{ keep: 'jar' }} onPointerDown={onPick} />
-      <group ref={blooms}>
-        <mesh geometry={built.blooms} material={petalMaterial} userData={{ keep: 'jar' }} onPointerDown={onPick} />
+      <mesh geometry={geometry} material={petalMaterial} userData={{ keep: 'jar' }} onPointerDown={pick} />
+      <group position={[0, 0.28 + plant.height * 0.22, 0]}>
+        <Spark plant={plant} />
       </group>
     </group>
   )
@@ -648,7 +597,6 @@ export function Scene() {
         <directionalLight position={[4.5, 7.5, 2.5]} intensity={2.2} color="#fff4e5" />
         <directionalLight position={[-4, 3.2, -2]} intensity={0.7} color="#ffc2d8" />
         <Simulation />
-        <ViewPlane />
         <BreezeField />
         <Cloth />
         <Table />
