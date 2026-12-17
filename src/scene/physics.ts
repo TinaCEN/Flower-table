@@ -1,42 +1,62 @@
+type Collider = { y: number; r: number }
+
 type Body = {
   id: string
-  x: number
-  z: number
-  vx: number
-  vz: number
-  r: number
   homeX: number
   homeZ: number
-  spin: number
-  spinV: number
+  mouthY: number
+  ox: number
+  oz: number
+  vx: number
+  vz: number
+  hit: number
+  rings: Collider[]
 }
 
 const bodies = new Map<string, Body>()
-let overlap = new Set<string>()
+let touching = new Set<string>()
 
-export function syncBodies(vases: { id: string; home: [number, number]; footprint: number }[]) {
+const MAX_LEAN = 0.46
+const SPRING = 42
+const DAMPING = 2.4
+
+export type VaseBody = {
+  id: string
+  home: [number, number]
+  mouthY: number
+  rim: number
+  bellyY: number
+  bellyR: number
+}
+
+export function syncBodies(vases: VaseBody[]) {
   const keep = new Set(vases.map((vase) => vase.id))
   for (const id of bodies.keys()) {
     if (!keep.has(id)) bodies.delete(id)
   }
   for (const vase of vases) {
+    const rings = [
+      { y: vase.mouthY, r: vase.rim },
+      { y: vase.bellyY, r: vase.bellyR },
+    ]
     const found = bodies.get(vase.id)
     if (found) {
       found.homeX = vase.home[0]
       found.homeZ = vase.home[1]
-      found.r = vase.footprint
+      found.mouthY = vase.mouthY
+      found.rings = rings
     } else {
       bodies.set(vase.id, {
         id: vase.id,
-        x: vase.home[0],
-        z: vase.home[1],
-        vx: 0,
-        vz: 0,
-        r: vase.footprint,
         homeX: vase.home[0],
         homeZ: vase.home[1],
-        spin: 0,
-        spinV: 0,
+        mouthY: vase.mouthY,
+        ox: 0,
+        oz: 0,
+        vx: 0,
+        vz: 0,
+        hit: 0,
+        rings,
       })
     }
   }
@@ -49,39 +69,27 @@ export function nudgeVase(id: string) {
   let best = Infinity
   for (const other of bodies.values()) {
     if (other.id === id) continue
-    const d = (other.x - self.x) ** 2 + (other.z - self.z) ** 2
-    if (d < best) {
-      best = d
+    const dist = (other.homeX - self.homeX) ** 2 + (other.homeZ - self.homeZ) ** 2
+    if (dist < best) {
+      best = dist
       nearest = other
     }
   }
-  const align = nearest !== null && Math.random() < 0.62
-  if (align && nearest) {
-    const dx = nearest.x - self.x
-    const dz = nearest.z - self.z
-    const len = Math.hypot(dx, dz) || 1
-    self.vx += (dx / len) * 3.4
-    self.vz += (dz / len) * 3.4
-    nearest.vx -= (dx / len) * 2.8
-    nearest.vz -= (dz / len) * 2.8
-    self.spinV += (Math.random() - 0.5) * 7
-    nearest.spinV += (Math.random() - 0.5) * 7
+  if (!nearest) {
+    const angle = Math.random() * Math.PI * 2
+    self.vx += Math.cos(angle) * 2.2
+    self.vz += Math.sin(angle) * 2.2
     return
   }
-  const angle = Math.random() * Math.PI * 2
-  self.vx += Math.cos(angle) * 2.6
-  self.vz += Math.sin(angle) * 2.6
-  self.spinV += (Math.random() - 0.5) * 9
-  for (const other of bodies.values()) {
-    if (other.id === id) continue
-    const dx = other.x - self.x
-    const dz = other.z - self.z
-    const dist = Math.hypot(dx, dz)
-    if (dist < 1.35 && dist > 0.001) {
-      other.vx += (dx / dist) * 1.15
-      other.vz += (dz / dist) * 1.15
-    }
-  }
+  const dx = nearest.homeX - self.homeX
+  const dz = nearest.homeZ - self.homeZ
+  const len = Math.hypot(dx, dz) || 1
+  const gap = Math.max(0, len - (self.rings[0].r + nearest.rings[0].r))
+  const kick = 2.7 + Math.min(1.6, gap * 2.2)
+  self.vx += (dx / len) * kick
+  self.vz += (dz / len) * kick
+  nearest.vx -= (dx / len) * kick * 0.86
+  nearest.vz -= (dz / len) * kick * 0.86
 }
 
 let audio: AudioContext | null = null
@@ -91,95 +99,199 @@ export function warmAudio() {
   if (audio.state === 'suspended') void audio.resume()
 }
 
-function clink(amount: number) {
-  if (!audio || audio.state !== 'running') return
-  const osc = audio.createOscillator()
-  const gain = audio.createGain()
-  osc.type = 'sine'
-  osc.frequency.value = 620 + Math.random() * 380
-  const now = audio.currentTime
-  gain.gain.setValueAtTime(Math.min(0.08, 0.03 + amount * 0.04), now)
-  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09)
-  osc.connect(gain)
-  gain.connect(audio.destination)
-  osc.start(now)
-  osc.stop(now + 0.1)
+let lastClink = 0
+
+function clink(strength: number) {
+  const context = audio
+  if (!context || context.state !== 'running') return
+  const now = context.currentTime
+  if (now - lastClink < 0.045) return
+  lastClink = now
+  const mag = Math.min(1, 0.4 + strength * 0.35)
+  const fundamental = 920 + Math.random() * 640
+  const master = context.createGain()
+  master.gain.setValueAtTime(0.2 * mag, now)
+  master.connect(context.destination)
+
+  ;[1, 2.03, 2.97, 4.2].forEach((ratio, index) => {
+    const osc = context.createOscillator()
+    osc.type = index === 0 ? 'triangle' : 'sine'
+    const freq = fundamental * ratio
+    osc.frequency.setValueAtTime(freq, now)
+    osc.frequency.exponentialRampToValueAtTime(freq * 0.985, now + 0.1)
+    const gain = context.createGain()
+    gain.gain.setValueAtTime(index === 0 ? 0.55 : 0.16 / index, now)
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07 + index * 0.018)
+    osc.connect(gain)
+    gain.connect(master)
+    osc.start(now)
+    osc.stop(now + 0.22)
+  })
+
+  const length = Math.floor(context.sampleRate * 0.025)
+  const buffer = context.createBuffer(1, length, context.sampleRate)
+  const data = buffer.getChannelData(0)
+  for (let i = 0; i < length; i++) {
+    const envelope = 1 - i / length
+    data[i] = (Math.random() * 2 - 1) * envelope * envelope
+  }
+  const noise = context.createBufferSource()
+  noise.buffer = buffer
+  const filter = context.createBiquadFilter()
+  filter.type = 'highpass'
+  filter.frequency.value = 1600
+  const noiseGain = context.createGain()
+  noiseGain.gain.setValueAtTime(0.4, now)
+  noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.028)
+  noise.connect(filter)
+  filter.connect(noiseGain)
+  noiseGain.connect(master)
+  noise.start(now)
 }
 
-export function stepPhysics(dt: number) {
-  const list = [...bodies.values()]
-  for (const body of list) {
-    body.vx += (body.homeX - body.x) * 8 * dt
-    body.vz += (body.homeZ - body.z) * 8 * dt
-    const damp = Math.max(0, 1 - 4.2 * dt)
-    body.vx *= damp
-    body.vz *= damp
-    body.x += body.vx * dt
-    body.z += body.vz * dt
-    body.spinV += -body.spin * 14 * dt
-    body.spinV *= Math.max(0, 1 - 5 * dt)
-    body.spin += body.spinV * dt
+function clampLean(body: Body) {
+  const limit = Math.max(0.05, body.mouthY) * Math.sin(MAX_LEAN)
+  const reach = Math.hypot(body.ox, body.oz)
+  if (reach > limit) {
+    body.ox *= limit / reach
+    body.oz *= limit / reach
   }
+}
 
+function mouthPoint(body: Body, ring: Collider) {
+  const fraction = ring.y / Math.max(0.05, body.mouthY)
+  return {
+    x: body.homeX + body.ox * fraction,
+    z: body.homeZ + body.oz * fraction,
+  }
+}
+
+function restGap(a: Body, b: Body, left: Collider, right: Collider) {
+  const dx = b.homeX - a.homeX
+  const dz = b.homeZ - a.homeZ
+  const horiz = Math.hypot(dx, dz) || 0.0001
+  const dist = Math.hypot(horiz, right.y - left.y)
+  return left.r + right.r - dist
+}
+
+function solveContacts() {
+  const list = [...bodies.values()]
   const next = new Set<string>()
   for (let i = 0; i < list.length; i++) {
     for (let j = i + 1; j < list.length; j++) {
       const a = list[i]
       const b = list[j]
-      const dx = b.x - a.x
-      const dz = b.z - a.z
-      const dist = Math.hypot(dx, dz) || 0.0001
-      const min = a.r + b.r
-      if (dist >= min) continue
-      const nx = dx / dist
-      const nz = dz / dist
-      const rel = (b.vx - a.vx) * nx + (b.vz - a.vz) * nz
-      const overlapAmount = min - dist
-      a.x -= nx * overlapAmount * 0.5
-      a.z -= nz * overlapAmount * 0.5
-      b.x += nx * overlapAmount * 0.5
-      b.z += nz * overlapAmount * 0.5
-      if (rel < 0) {
-        const push = rel * 0.82
-        a.vx += nx * push
-        a.vz += nz * push
-        b.vx -= nx * push
-        b.vz -= nz * push
+      let deepest = 0
+      let nx = 0
+      let nz = 0
+      let rel = 0
+      let ta = 1
+      let tb = 1
+      for (const left of a.rings) {
+        for (const right of b.rings) {
+          const pa = mouthPoint(a, left)
+          const pb = mouthPoint(b, right)
+          const dx = pb.x - pa.x
+          const dz = pb.z - pa.z
+          const horiz = Math.hypot(dx, dz) || 0.0001
+          const extra = left.r + right.r - Math.hypot(horiz, right.y - left.y) - Math.max(0, restGap(a, b, left, right))
+          if (extra <= deepest) continue
+          deepest = extra
+          nx = dx / horiz
+          nz = dz / horiz
+          ta = left.y / Math.max(0.05, a.mouthY)
+          tb = right.y / Math.max(0.05, b.mouthY)
+          rel = (b.vx * tb - a.vx * ta) * nx + (b.vz * tb - a.vz * ta) * nz
+        }
       }
+      if (deepest <= 0.0008) continue
       const key = `${a.id}|${b.id}`
       next.add(key)
-      if (!overlap.has(key) && Math.abs(rel) > 1.15) clink(Math.min(1, Math.abs(rel) / 4))
+      if (rel < 0) {
+        const impulse = (-(1 + 0.72) * rel) / (ta * ta + tb * tb)
+        a.vx -= nx * impulse * ta
+        a.vz -= nz * impulse * ta
+        b.vx += nx * impulse * tb
+        b.vz += nz * impulse * tb
+        if (!touching.has(key) && -rel > 0.45) {
+          clink(Math.min(1.4, -rel))
+          a.hit = Math.min(1, a.hit + Math.min(0.8, -rel * 0.22))
+          b.hit = Math.min(1, b.hit + Math.min(0.8, -rel * 0.18))
+        }
+      }
     }
   }
-  overlap = next
 
-  for (const body of list) {
-    body.x = Math.max(-1.85, Math.min(1.85, body.x))
-    body.z = Math.max(-1.28, Math.min(1.28, body.z))
+  for (let pass = 0; pass < 8; pass++) {
+    for (let i = 0; i < list.length; i++) {
+      for (let j = i + 1; j < list.length; j++) {
+        const a = list[i]
+        const b = list[j]
+        for (const left of a.rings) {
+          for (const right of b.rings) {
+            const pa = mouthPoint(a, left)
+            const pb = mouthPoint(b, right)
+            const dx = pb.x - pa.x
+            const dz = pb.z - pa.z
+            const horiz = Math.hypot(dx, dz) || 0.0001
+            const extra = left.r + right.r - Math.hypot(horiz, right.y - left.y) - Math.max(0, restGap(a, b, left, right))
+            if (extra <= 0.0008) continue
+            const nx = dx / horiz
+            const nz = dz / horiz
+            const ta = left.y / Math.max(0.05, a.mouthY)
+            const tb = right.y / Math.max(0.05, b.mouthY)
+            const share = extra / (ta * ta + tb * tb + 1e-4)
+            a.ox -= nx * share * ta
+            a.oz -= nz * share * ta
+            b.ox += nx * share * tb
+            b.oz += nz * share * tb
+            clampLean(a)
+            clampLean(b)
+          }
+        }
+      }
+    }
   }
+  touching = next
+}
+
+export function stepPhysics(dt: number) {
+  const step = Math.min(0.033, dt)
+  for (const body of bodies.values()) {
+    body.vx += -body.ox * SPRING * step
+    body.vz += -body.oz * SPRING * step
+    const damp = Math.exp(-DAMPING * step)
+    body.vx *= damp
+    body.vz *= damp
+    body.ox += body.vx * step
+    body.oz += body.vz * step
+    clampLean(body)
+    body.hit *= Math.exp(-9 * step)
+  }
+  solveContacts()
 }
 
 export type Pose = {
   x: number
   z: number
   rotX: number
-  rotY: number
   rotZ: number
   squash: number
 }
 
 export function poseOf(id: string, home: [number, number]): Pose {
   const body = bodies.get(id)
-  if (!body) {
-    return { x: home[0], z: home[1], rotX: 0, rotY: 0, rotZ: 0, squash: 0 }
-  }
-  const speed = Math.hypot(body.vx, body.vz)
+  if (!body) return { x: home[0], z: home[1], rotX: 0, rotZ: 0, squash: 0 }
+  const height = Math.max(0.2, body.mouthY)
+  const limited = Math.sin(MAX_LEAN)
+  const rotZ = -Math.asin(Math.max(-limited, Math.min(limited, body.ox / height)))
+  const cosZ = Math.cos(rotZ) || 1
+  const rotX = Math.asin(Math.max(-limited, Math.min(limited, body.oz / (height * cosZ))))
   return {
-    x: body.x,
-    z: body.z,
-    rotX: body.vz * 0.07,
-    rotY: body.spin * 0.18,
-    rotZ: -body.vx * 0.07,
-    squash: Math.min(0.09, speed * 0.028),
+    x: body.homeX,
+    z: body.homeZ,
+    rotX,
+    rotZ,
+    squash: body.hit * 0.045,
   }
 }

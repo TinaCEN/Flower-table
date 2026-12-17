@@ -11,7 +11,7 @@ import {
   extendStroke,
   finishStroke,
 } from '@/lib/textures'
-import { metricsFor } from '@/lib/vases'
+import { collarOf, metricsFor } from '@/lib/vases'
 import { nudgeVase, poseOf, stepPhysics, syncBodies, warmAudio } from '@/scene/physics'
 import { buildBouquet } from '@/scene/plantGeometry'
 import { useStore } from '@/store'
@@ -32,7 +32,20 @@ function useHoldOrbit() {
 function Simulation() {
   const vases = useStore((state) => state.vases)
   useEffect(() => {
-    syncBodies(vases)
+    syncBodies(
+      vases.map((vase) => {
+        const collar = collarOf(vase)
+        const wide = vase.squish > 1 ? 1.16 : 1
+        return {
+          id: vase.id,
+          home: vase.home,
+          mouthY: collar.mouthY,
+          rim: collar.rimR * wide,
+          bellyY: collar.bellyY,
+          bellyR: collar.bellyR * wide,
+        }
+      }),
+    )
   }, [vases])
   useFrame((_, delta) => {
     stepPhysics(Math.min(0.033, delta))
@@ -169,19 +182,13 @@ function VaseMesh({ vase }: { vase: Vase }) {
   const selected = useStore((state) => state.selectedVaseId === vase.id)
   const holdOrbit = useHoldOrbit()
 
-  useFrame(({ clock }) => {
+  useFrame(() => {
     const node = ref.current
     if (!node) return
     const pose = poseOf(vase.id, vase.home)
-    const time = clock.elapsedTime
     node.position.set(pose.x, 0.045, pose.z)
-    node.rotation.set(
-      pose.rotX + Math.sin(time * 1.6 + vase.seed) * 0.01,
-      vase.yaw + pose.rotY,
-      pose.rotZ + Math.cos(time * 1.25 + vase.seed) * 0.01,
-    )
-    const squash = 1 + pose.squash
-    node.scale.set(squash, 1 - pose.squash, squash)
+    node.rotation.set(pose.rotX, 0, pose.rotZ)
+    node.scale.set(1 + pose.squash, 1 - pose.squash * 2, 1 + pose.squash)
   })
 
   const draw = (event: ThreeEvent<PointerEvent>) => {
@@ -193,7 +200,7 @@ function VaseMesh({ vase }: { vase: Vase }) {
 
   return (
     <group ref={ref}>
-      <group>
+      <group rotation={[0, vase.yaw, 0]}>
         <mesh
           geometry={metrics.geometry}
           onPointerOver={(event) => {

@@ -86,27 +86,50 @@ function smooth(raw: [number, number][], samples = 32) {
   return pts
 }
 
-export type VaseMetrics = {
-  geometry: LatheGeometry
+export type VaseCollar = {
+  pts: Vector2[]
   mouthR: number
   rimR: number
   mouthY: number
+  bellyR: number
+  bellyY: number
+}
+
+export type VaseMetrics = VaseCollar & {
+  geometry: LatheGeometry
 }
 
 const geoCache = new Map<string, VaseMetrics>()
 
+export function collarOf(vase: Pick<Vase, 'shape' | 'height' | 'radius'>): VaseCollar {
+  const pts = smooth(profile(vase.shape, vase.height, vase.radius))
+  const top = pts.slice(-5)
+  let bellyR = 0
+  let bellyY = 0
+  for (const point of pts) {
+    if (point.x > bellyR) {
+      bellyR = point.x
+      bellyY = point.y
+    }
+  }
+  return {
+    pts,
+    mouthR: Math.min(...top.map((point) => point.x)),
+    rimR: pts[pts.length - 1].x,
+    mouthY: pts[pts.length - 1].y,
+    bellyR,
+    bellyY,
+  }
+}
+
 export function metricsFor(vase: Vase): VaseMetrics {
   const hit = geoCache.get(vase.id)
   if (hit) return hit
-  const pts = smooth(profile(vase.shape, vase.height, vase.radius))
-  const top = pts.slice(-5)
-  const mouthR = Math.min(...top.map((p) => p.x))
-  const rimR = pts[pts.length - 1].x
-  const mouthY = pts[pts.length - 1].y
-  const geometry = new LatheGeometry(pts, 40)
+  const collar = collarOf(vase)
+  const geometry = new LatheGeometry(collar.pts, 40)
   if (vase.squish > 1) squarify(geometry, 0.8)
   geometry.computeVertexNormals()
-  const metrics = { geometry, mouthR, rimR, mouthY }
+  const metrics = { ...collar, geometry }
   geoCache.set(vase.id, metrics)
   return metrics
 }
@@ -139,7 +162,7 @@ export function makeVases(count: number, seed: number): Vase[] {
     ;[shapes[i], shapes[j]] = [shapes[j], shapes[i]]
   }
   const homes = layout(count, rng)
-  return homes.map((home, i) => {
+  const vases = homes.map((home, i) => {
     const shape = shapes[i % shapes.length]
     const tall = shape === 'bottle' || shape === 'tube' || shape === 'urn'
     const height = tall ? range(rng, 0.98, 1.42) : range(rng, 0.5, 0.88)
@@ -162,4 +185,48 @@ export function makeVases(count: number, seed: number): Vase[] {
       seed: intRange(rng, 1, 2 ** 30),
     }
   })
+  settleHomes(vases)
+  return vases
+}
+
+function settleHomes(vases: Vase[]) {
+  const collars = vases.map((vase) => {
+    const collar = collarOf(vase)
+    const wide = vase.squish > 1 ? 1.16 : 1
+    return [
+      { y: collar.mouthY, r: collar.rimR * wide },
+      { y: collar.bellyY, r: collar.bellyR * wide },
+    ]
+  })
+  for (let pass = 0; pass < 16; pass++) {
+    for (let i = 0; i < vases.length; i++) {
+      for (let j = i + 1; j < vases.length; j++) {
+        const a = vases[i]
+        const b = vases[j]
+        let push = 0
+        let nx = 0
+        let nz = 0
+        for (const left of collars[i]) {
+          for (const right of collars[j]) {
+            const dx = b.home[0] - a.home[0]
+            const dz = b.home[1] - a.home[1]
+            const horiz = Math.hypot(dx, dz) || 0.0001
+            const dy = right.y - left.y
+            const dist = Math.hypot(horiz, dy)
+            const overlap = left.r + right.r + 0.045 - dist
+            if (overlap > push) {
+              push = overlap
+              nx = dx / horiz
+              nz = dz / horiz
+            }
+          }
+        }
+        if (push <= 0) continue
+        a.home[0] = Math.max(-1.55, Math.min(1.55, a.home[0] - nx * push * 0.5))
+        a.home[1] = Math.max(-1.08, Math.min(1.08, a.home[1] - nz * push * 0.5))
+        b.home[0] = Math.max(-1.55, Math.min(1.55, b.home[0] + nx * push * 0.5))
+        b.home[1] = Math.max(-1.08, Math.min(1.08, b.home[1] + nz * push * 0.5))
+      }
+    }
+  }
 }

@@ -242,7 +242,7 @@ export function Hud() {
               ? '按住，在瓶身上画一笔。松手就撒下一颗种子，长出来的花是随机的。'
               : plant
                 ? '这束花可以在右边改颜色、朵数和高低。再在瓶上画画，只会留下涂鸦。'
-                : '点一只罐子，它会晃，也会碰一碰旁边的。空瓶子上画一笔，就会长出花。'}
+                : '点一只罐子，瓶口会摇，碰到旁边的瓶口会叮一声。空瓶子上画一笔，就会长出花。'}
           </p>
         </div>
         <div className="pointer-events-auto flex flex-wrap items-center gap-2 sm:justify-end">
