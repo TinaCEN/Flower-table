@@ -236,7 +236,6 @@ export function Hud() {
       <header className="flex flex-col gap-2 p-3 sm:flex-row sm:items-start sm:justify-between sm:gap-3 sm:p-5">
         <div className="pointer-events-auto w-full rounded-3xl bg-[#fffaf4]/90 px-4 py-3 shadow-lg backdrop-blur-md sm:w-auto sm:max-w-md">
           <p className="text-xs tracking-[0.22em] text-stone-400">MEADOW TABLE</p>
-          <h1 className="text-2xl font-semibold tracking-tight text-stone-900">花桌</h1>
           <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-stone-600 sm:line-clamp-none">
             {vase && !plant
               ? '按住，在瓶身上画一笔。松手就撒下一颗种子，长出来的花是随机的。'
