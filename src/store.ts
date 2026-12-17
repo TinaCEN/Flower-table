@@ -20,6 +20,8 @@ type Data = {
 }
 
 type State = Data & {
+  clothOpen: boolean
+  toggleCloth: () => void
   setCloth: (pattern: ClothPattern, color?: string) => void
   selectVase: (id: string | null) => void
   selectPlant: (id: string | null) => void
@@ -118,6 +120,11 @@ function remember(data: Data) {
 
 export const useStore = create<State>((set, get) => ({
   ...(load() ?? fresh()),
+  clothOpen: false,
+  toggleCloth: () => {
+    const open = !get().clothOpen
+    set(open ? { clothOpen: true, selectedVaseId: null, selectedPlantId: null } : { clothOpen: false })
+  },
   setCloth: (pattern, color) =>
     set({
       clothPattern: pattern,
@@ -125,13 +132,13 @@ export const useStore = create<State>((set, get) => ({
     }),
   selectVase: (id) => {
     const plant = id ? get().plants.find((item) => item.vaseId === id) : undefined
-    set({ selectedVaseId: id, selectedPlantId: plant?.id ?? null })
+    set({ selectedVaseId: id, selectedPlantId: plant?.id ?? null, clothOpen: false })
   },
   selectPlant: (id) => {
     const plant = get().plants.find((item) => item.id === id)
-    set({ selectedPlantId: id, selectedVaseId: plant?.vaseId ?? null })
+    set({ selectedPlantId: id, selectedVaseId: plant?.vaseId ?? null, clothOpen: false })
   },
-  clearSelection: () => set({ selectedVaseId: null, selectedPlantId: null }),
+  clearSelection: () => set({ selectedVaseId: null, selectedPlantId: null, clothOpen: false }),
   addStroke: (vaseId, stroke) =>
     set((state) => ({
       strokes: { ...state.strokes, [vaseId]: [...(state.strokes[vaseId] ?? []), stroke] },
@@ -143,6 +150,7 @@ export const useStore = create<State>((set, get) => ({
       plants: [...state.plants, plant],
       selectedVaseId: vaseId,
       selectedPlantId: plant.id,
+      clothOpen: false,
     }))
     return plant
   },
@@ -152,6 +160,7 @@ export const useStore = create<State>((set, get) => ({
       plants: [...state.plants.filter((item) => item.vaseId !== vaseId), plant],
       selectedVaseId: vaseId,
       selectedPlantId: plant.id,
+      clothOpen: false,
     }))
     return plant
   },

@@ -79,7 +79,6 @@ function makeClothGeometry() {
 function Cloth() {
   const pattern = useStore((state) => state.clothPattern)
   const color = useStore((state) => state.clothColor)
-  const clearSelection = useStore((state) => state.clearSelection)
   const texture = useMemo(() => makeClothTexture(pattern, color), [pattern, color])
   const geometry = useMemo(() => makeClothGeometry(), [])
   useEffect(() => () => texture.dispose(), [texture])
@@ -87,9 +86,25 @@ function Cloth() {
   return (
     <mesh
       geometry={geometry}
+      onPointerOver={() => {
+        document.body.style.cursor = 'pointer'
+      }}
+      onPointerOut={() => {
+        document.body.style.cursor = ''
+      }}
       onPointerDown={(event) => {
         event.stopPropagation()
-        clearSelection()
+        const startX = event.nativeEvent.clientX
+        const startY = event.nativeEvent.clientY
+        const finish = (ev: PointerEvent) => {
+          window.removeEventListener('pointerup', finish)
+          window.removeEventListener('pointercancel', finish)
+          if (ev.type === 'pointercancel') return
+          if (Math.hypot(ev.clientX - startX, ev.clientY - startY) > 8) return
+          useStore.getState().toggleCloth()
+        }
+        window.addEventListener('pointerup', finish)
+        window.addEventListener('pointercancel', finish)
       }}
     >
       <meshStandardMaterial map={texture} roughness={0.94} side={DoubleSide} />

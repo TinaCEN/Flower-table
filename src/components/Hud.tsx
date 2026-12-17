@@ -209,6 +209,7 @@ function PlantEditor({ plant }: { plant: Plant }) {
 export function Hud() {
   const clothPattern = useStore((state) => state.clothPattern)
   const clothColor = useStore((state) => state.clothColor)
+  const clothOpen = useStore((state) => state.clothOpen)
   const setCloth = useStore((state) => state.setCloth)
   const vaseCount = useStore((state) => state.vaseCount)
   const setVaseCount = useStore((state) => state.setVaseCount)
@@ -241,7 +242,7 @@ export function Hud() {
               ? '按住，在瓶身上画一笔。松手就撒下一颗种子，长出来的花是随机的。'
               : plant
                 ? '这束花可以在右边改颜色、朵数和高低。再在瓶上画画，只会留下涂鸦。'
-                : '点一只罐子，瓶口会摇，碰到旁边的瓶口会叮一声。空瓶子上画一笔，就会长出花。'}
+                : '点桌布，可以换花纹和颜色。点一只罐子，瓶口会摇，碰到旁边的瓶口会叮一声。空瓶子上画一笔，就会长出花。'}
           </p>
         </div>
         <div className="pointer-events-auto flex flex-wrap items-center gap-2 sm:justify-end">
@@ -289,45 +290,49 @@ export function Hud() {
         </div>
       </header>
 
-      <div className={`pointer-events-auto absolute left-1/2 w-[min(56rem,calc(100%-1.5rem))] -translate-x-1/2 rounded-3xl bg-[#fffaf4]/92 p-3 shadow-lg backdrop-blur-md ${vase ? 'bottom-3 max-md:hidden' : 'bottom-4'}`}>
-        <div className="mb-2 px-1">
-          <p className="text-sm font-medium text-stone-800">桌布</p>
+      {clothOpen && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center px-3">
+          <div className="cloth-in pointer-events-auto w-full max-w-4xl rounded-3xl bg-[#fffaf4]/92 p-3 shadow-lg backdrop-blur-md">
+            <div className="mb-2 px-1">
+              <p className="text-sm font-medium text-stone-800">桌布</p>
+            </div>
+            <div className="flex flex-wrap items-end gap-2">
+              {CLOTH_PATTERNS.map((pattern) => (
+                <button
+                  key={pattern.id}
+                  type="button"
+                  onClick={() => setCloth(pattern.id)}
+                  className="shrink-0"
+                >
+                  <span
+                    className="block h-12 w-16 rounded-2xl shadow-sm"
+                    style={{
+                      ...patternPreview(pattern.id, clothColor),
+                      outline: clothPattern === pattern.id ? '2px solid #1f1a17' : '2px solid transparent',
+                      outlineOffset: 2,
+                    }}
+                  />
+                  <span className="mt-1 block text-center text-xs text-stone-600">{pattern.name}</span>
+                </button>
+              ))}
+              <span className="mx-1 hidden h-12 w-px shrink-0 bg-stone-200 sm:block" />
+              {CLOTH_COLORS.map((swatch) => (
+                <button key={swatch.id} type="button" onClick={() => setCloth(clothPattern, swatch.color)} className="shrink-0">
+                  <span
+                    className="block size-12 rounded-full shadow-sm"
+                    style={{
+                      background: swatch.color,
+                      outline: clothColor === swatch.color ? '2px solid #1f1a17' : '2px solid white',
+                      outlineOffset: 2,
+                    }}
+                  />
+                  <span className="mt-1 block text-center text-xs text-stone-600">{swatch.name}</span>
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
-        <div className="flex flex-wrap items-end gap-2">
-          {CLOTH_PATTERNS.map((pattern) => (
-            <button
-              key={pattern.id}
-              type="button"
-              onClick={() => setCloth(pattern.id)}
-              className="shrink-0"
-            >
-              <span
-                className="block h-12 w-16 rounded-2xl shadow-sm"
-                style={{
-                  ...patternPreview(pattern.id, clothColor),
-                  outline: clothPattern === pattern.id ? '2px solid #1f1a17' : '2px solid transparent',
-                  outlineOffset: 2,
-                }}
-              />
-              <span className="mt-1 block text-center text-xs text-stone-600">{pattern.name}</span>
-            </button>
-          ))}
-          <span className="mx-1 w-px shrink-0 bg-stone-200" />
-          {CLOTH_COLORS.map((swatch) => (
-            <button key={swatch.id} type="button" onClick={() => setCloth(clothPattern, swatch.color)} className="shrink-0">
-              <span
-                className="block size-12 rounded-full shadow-sm"
-                style={{
-                  background: swatch.color,
-                  outline: clothColor === swatch.color ? '2px solid #1f1a17' : '2px solid white',
-                  outlineOffset: 2,
-                }}
-              />
-              <span className="mt-1 block text-center text-xs text-stone-600">{swatch.name}</span>
-            </button>
-          ))}
-        </div>
-      </div>
+      )}
 
       {vase && (
         <aside className="rise-in pointer-events-auto absolute inset-x-0 bottom-0 z-20 flex max-h-[62vh] flex-col rounded-t-3xl bg-[#fffaf4]/96 shadow-2xl backdrop-blur-md md:inset-x-auto md:top-24 md:right-4 md:bottom-4 md:w-[22.5rem] md:max-h-none md:rounded-3xl">
