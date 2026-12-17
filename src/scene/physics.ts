@@ -105,6 +105,12 @@ export function warmAudio() {
   if (audio.state === 'suspended') void audio.resume()
 }
 
+export function leanOf(id: string) {
+  const body = bodies.get(id)
+  if (!body) return { x: 0, z: 0 }
+  return { x: body.ox, z: body.oz }
+}
+
 export function jarFill(id: string): JarFill {
   return bodies.get(id)?.fill ?? 'empty'
 }

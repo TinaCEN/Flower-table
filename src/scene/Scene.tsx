@@ -18,12 +18,12 @@ import {
 import { growthOf } from '@/lib/plants'
 import { mulberry32 } from '@/lib/random'
 import { ensureVaseTexture, makeClothBump, makeClothTexture } from '@/lib/textures'
-import { clampSpot, heldJar, holdJar, relaxCrowd } from '@/lib/crowd'
-import { collarOf, crowdBody, metricsFor } from '@/lib/vases'
+import { aimJar, bodyReach, clampSpot, heldAim, heldJar, holdJar, relaxCrowd } from '@/lib/crowd'
+import { collarOf, crowdBody, metricsFor, spreadScale } from '@/lib/vases'
 import { pushGust, stepBreeze, windAt } from '@/scene/breeze'
 import { CLOTH_DEPTH, CLOTH_SEG_X, CLOTH_SEG_Z, CLOTH_WIDTH, createCloth } from '@/scene/clothSim'
 import { beginTravel, flushNudges, takeRise, travelY } from '@/scene/emerge'
-import { bumpMouth, chime, jarFill, nudgeVase, poseOf, relocate, stepPhysics, strikeVoice, syncBodies, warmAudio, type JarFill } from '@/scene/physics'
+import { bumpMouth, chime, jarFill, leanOf, nudgeVase, poseOf, relocate, stepPhysics, strikeVoice, syncBodies, warmAudio, type JarFill } from '@/scene/physics'
 import { soilMaterial, soilStyle, waterBodyMaterial, waterLevel, waterMaterial } from '@/scene/medium'
 import { petalMaterial } from '@/scene/paint'
 import { buildBouquet } from '@/scene/plantGeometry'
@@ -58,9 +58,9 @@ function useSlideVase(vase: Vase) {
       if (!raycaster.ray.intersectPlane(plane, hit.current)) return
       const x = hit.current.x - grab.current.x
       const z = hit.current.z - grab.current.z
-      const reach = collarOf(vase).bellyR
+      const reach = bodyReach(crowdBody(vase))
       const [cx, cz] = clampSpot(x, z, reach)
-      useStore.getState().moveVase(vase.id, cx, cz)
+      aimJar(cx, cz)
     }
     holdJar(vase.id)
     const end = () => {
@@ -138,7 +138,7 @@ function Simulation() {
     syncBodies(
       present.map((vase) => {
         const collar = collarOf(vase)
-        const wide = vase.squish > 1 ? 1.02 : 1
+        const wide = spreadScale(vase)
         return {
           id: vase.id,
           home: vase.home,
@@ -151,9 +151,27 @@ function Simulation() {
       }),
     )
     flushNudges()
-    const bodies = present.map((vase) => crowdBody(vase, travelY(vase.id, 0.045), vase.id === held))
+    const aim = heldAim()
+    const bodies = present.map((vase) => {
+      const body = crowdBody(vase, travelY(vase.id, 0.045), vase.id === held)
+      const lean = leanOf(vase.id)
+      body.leanX = lean.x
+      body.leanZ = lean.z
+      return body
+    })
     const before = bodies.map((body) => [body.x, body.z])
+    if (held && aim) {
+      const dragged = bodies.find((body) => body.id === held)
+      if (dragged) {
+        dragged.x = aim.x
+        dragged.z = aim.z
+      }
+    }
     const { bumps } = relaxCrowd(bodies, delta)
+    if (held) {
+      const dragged = bodies.find((body) => body.id === held)
+      if (dragged) aimJar(dragged.x, dragged.z)
+    }
     const homes: Record<string, [number, number]> = {}
     let moved = false
     bodies.forEach((body, index) => {
@@ -543,7 +561,7 @@ function VaseMesh({ vase, shown }: { vase: Vase; shown: boolean }) {
   const lean = useRef<Group>(null)
   const shadow = useRef<Mesh>(null)
   const metrics = useMemo(() => metricsFor(vase), [vase])
-  const shadowRadius = useMemo(() => collarOf(vase).bellyR * (vase.squish > 1 ? 1.2 : 1.08), [vase])
+  const shadowRadius = useMemo(() => collarOf(vase).bellyR * spreadScale(vase) * 1.05, [vase])
   const strokes = useStore((state) => state.strokes[vase.id])
   const texture = useMemo(() => ensureVaseTexture(vase, strokes ?? []), [strokes, vase])
   const plant = useStore((state) => state.plants.find((item) => item.vaseId === vase.id))

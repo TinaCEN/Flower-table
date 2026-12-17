@@ -1,6 +1,6 @@
 import { LatheGeometry, Vector2, type BufferGeometry } from 'three'
 import { BODY_COLORS, GLAZE_COLORS } from '@/lib/colors'
-import { clampSpot, relaxCrowd, solidOverlap, type CrowdBody } from '@/lib/crowd'
+import { bodyReach, clampSpot, relaxCrowd, solidOverlap, type CrowdBody } from '@/lib/crowd'
 import { intRange, mulberry32, pick, range, type Rng } from '@/lib/random'
 import type { Vase, VasePattern, VaseShape } from '@/types'
 
@@ -45,6 +45,13 @@ function profile(shape: VaseShape, H: number, R: number): [number, number][] {
     case 'cup':
       return [p(0, 0.62), p(0.1, 0.84), p(0.45, 0.9), p(0.8, 0.98), p(1, 1)]
   }
+}
+
+const SQUARE_AMOUNT = 0.8
+export const SQUARE_SPREAD = 1 + (Math.SQRT2 - 1) * SQUARE_AMOUNT
+
+export function spreadScale(vase: { squish: number }) {
+  return vase.squish > 1 ? SQUARE_SPREAD : 1
 }
 
 function squarify(geometry: BufferGeometry, amount: number) {
@@ -128,7 +135,7 @@ export function metricsFor(vase: Vase): VaseMetrics {
   if (hit) return hit
   const collar = collarOf(vase)
   const geometry = new LatheGeometry(collar.pts, 40)
-  if (vase.squish > 1) squarify(geometry, 0.8)
+  if (vase.squish > 1) squarify(geometry, SQUARE_AMOUNT)
   geometry.computeVertexNormals()
   const metrics = { ...collar, geometry }
   geoCache.set(vase.id, metrics)
@@ -156,7 +163,7 @@ function layout(count: number, rng: Rng): [number, number][] {
 }
 
 function reachOf(vase: Vase) {
-  return collarOf(vase).bellyR * (vase.squish > 1 ? 1.02 : 1)
+  return bodyReach(crowdBody(vase))
 }
 
 export function spawnVase(existing: Vase[], seed: number): Vase {
@@ -226,15 +233,27 @@ export function makeVases(count: number, seed: number): Vase[] {
 
 export function crowdBody(vase: Vase, base = 0, pinned = false): CrowdBody {
   const collar = collarOf(vase)
+  const scale = spreadScale(vase)
+  const pts = collar.pts.map((point) => ({ x: point.x * scale, y: point.y }))
+  if (vase.shape === 'pitcher') {
+    const reach = vase.radius * 0.86 + vase.height * 0.15 + 0.026
+    const mid = vase.height * 0.52
+    const band = vase.height * 0.15 + 0.026
+    for (const point of pts) {
+      if (Math.abs(point.y - mid) <= band) point.x = Math.max(point.x, reach)
+    }
+  }
   return {
     id: vase.id,
     x: vase.home[0],
     z: vase.home[1],
     base,
     mouthY: collar.mouthY,
-    pts: collar.pts,
-    wide: vase.squish > 1 ? 1.02 : 1,
+    pts,
+    wide: 1,
     pinned,
+    leanX: 0,
+    leanZ: 0,
   }
 }
 
