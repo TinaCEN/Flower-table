@@ -2,6 +2,20 @@
 
 A little table, seen from above. Clay jars sit on a cloth you can restyle. Tap a jar and its mouth wobbles into the next one. Hold a jar to slide it. On the white pad, draw a petal. The stems grow on their own, and the flowers take that shape.
 
+**Play it:** [tinacen.github.io/Flower-table](https://tinacen.github.io/Flower-table/)
+
+| Fair day | Fine rain |
+| --- | --- |
+| ![A gingham table of jars and flowers in daylight](docs/preview/fair.jpg) | ![The same table in a cool fine rain](docs/preview/rain.jpg) |
+
+| Sunset | Fireflies |
+| --- | --- |
+| ![The table under a peach and pink sunset](docs/preview/sunset.jpg) | ![The table at night with fireflies](docs/preview/fireflies.jpg) |
+
+Draw a petal, or switch the bunch. Empty jars ring, soil pots thud, and water jars tap, gulp, and drip.
+
+![The sketchpad and flower kinds beside a selected gerbera](docs/preview/draw.jpg)
+
 ## How to play
 
 - Drag to turn the view. Scroll to come closer.
