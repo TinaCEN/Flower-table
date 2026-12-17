@@ -14,6 +14,7 @@ import {
 import { collarOf, metricsFor } from '@/lib/vases'
 import { pushGust, stepBreeze, windAt } from '@/scene/breeze'
 import { CLOTH_DEPTH, CLOTH_SEG_X, CLOTH_SEG_Z, CLOTH_WIDTH, createCloth } from '@/scene/clothSim'
+import { aboveCloth, beginTravel, flushNudges, travelY } from '@/scene/emerge'
 import { nudgeVase, poseOf, stepPhysics, syncBodies, warmAudio } from '@/scene/physics'
 import { petalMaterial } from '@/scene/paint'
 import { buildBouquet } from '@/scene/plantGeometry'
@@ -88,11 +89,15 @@ function useHoldOrbit() {
   }
 }
 
+function seatedVases() {
+  const { vases, vaseCount } = useStore.getState()
+  return vases.filter((vase, index) => index < vaseCount && aboveCloth(vase.id))
+}
+
 function Simulation() {
-  const vases = useStore((state) => state.vases)
-  useEffect(() => {
+  useFrame((_, delta) => {
     syncBodies(
-      vases.map((vase) => {
+      seatedVases().map((vase) => {
         const collar = collarOf(vase)
         const wide = vase.squish > 1 ? 1.16 : 1
         return {
@@ -105,8 +110,7 @@ function Simulation() {
         }
       }),
     )
-  }, [vases])
-  useFrame((_, delta) => {
+    flushNudges()
     stepPhysics(Math.min(0.033, delta))
   })
   return null
@@ -159,7 +163,6 @@ function BreezeField() {
 function Cloth() {
   const pattern = useStore((state) => state.clothPattern)
   const color = useStore((state) => state.clothColor)
-  const vases = useStore((state) => state.vases)
   const texture = useMemo(() => makeClothTexture(pattern, color), [pattern, color])
   const bump = useMemo(() => makeClothBump(), [])
   const sim = useMemo(() => createCloth(), [])
@@ -178,8 +181,6 @@ function Cloth() {
   const normal = useRef(new Vector3())
   const camera = useThree((state) => state.camera)
   const holdOrbit = useHoldOrbit()
-  const vasesRef = useRef(vases)
-  vasesRef.current = vases
 
   useEffect(() => () => texture.dispose(), [texture])
   useEffect(() => () => bump.dispose(), [bump])
@@ -189,7 +190,7 @@ function Cloth() {
     sim.step(
       delta,
       clock.elapsedTime,
-      vasesRef.current.map((vase) => ({
+      seatedVases().map((vase) => ({
         x: vase.home[0],
         z: vase.home[1],
         r: Math.max(0.14, vase.footprint * 0.7),
@@ -356,7 +357,7 @@ function Spark({ plant }: { plant: Plant }) {
   )
 }
 
-function VaseMesh({ vase }: { vase: Vase }) {
+function VaseMesh({ vase, shown }: { vase: Vase; shown: boolean }) {
   const ref = useRef<Group>(null)
   const metrics = useMemo(() => metricsFor(vase), [vase])
   const strokes = useStore((state) => state.strokes[vase.id])
@@ -365,12 +366,16 @@ function VaseMesh({ vase }: { vase: Vase }) {
   const selected = useStore((state) => state.selectedVaseId === vase.id)
   const holdOrbit = useHoldOrbit()
   const slide = useSlideVase(vase)
+  const wasShown = useRef<boolean | null>(null)
 
   useFrame(() => {
     const node = ref.current
     if (!node) return
+    const buried = -metrics.mouthY - 0.06
+    if (wasShown.current !== null && wasShown.current !== shown) beginTravel(vase.id, wasShown.current ? 0.045 : buried, shown ? 0.045 : buried)
+    wasShown.current = shown
     const pose = poseOf(vase.id, vase.home)
-    node.position.set(pose.x, 0.045, pose.z)
+    node.position.set(pose.x, travelY(vase.id, shown ? 0.045 : buried), pose.z)
     node.rotation.set(pose.rotX, 0, pose.rotZ)
     node.scale.set(1 + pose.squash, 1 - pose.squash * 2, 1 + pose.squash)
   })
@@ -471,10 +476,11 @@ function VaseMesh({ vase }: { vase: Vase }) {
 
 function Vases() {
   const vases = useStore((state) => state.vases)
+  const count = useStore((state) => state.vaseCount)
   return (
     <>
-      {vases.map((vase) => (
-        <VaseMesh key={vase.id} vase={vase} />
+      {vases.map((vase, index) => (
+        <VaseMesh key={vase.id} vase={vase} shown={index < count} />
       ))}
     </>
   )

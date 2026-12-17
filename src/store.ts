@@ -2,8 +2,8 @@ import { create } from 'zustand'
 import { CLOTH_COLORS, CLOTH_PATTERNS, type ClothPattern } from '@/lib/colors'
 import { countRange, KIND_META, sprout } from '@/lib/plants'
 import { randSeed } from '@/lib/random'
-import { disposeVaseArt, repaintVase } from '@/lib/textures'
-import { disposeVaseGeometries, makeVases, SHAPE_NAME } from '@/lib/vases'
+import { repaintVase } from '@/lib/textures'
+import { fillBench, makeVases, SHAPE_NAME } from '@/lib/vases'
 import type { Medium, Plant, PlantKind, Stroke, Vase } from '@/types'
 
 const KEY = 'flower-table-v1'
@@ -39,11 +39,12 @@ type State = Data & {
 }
 
 function fresh(count = 7): Data {
+  const seed = randSeed()
   return {
     clothPattern: 'gingham',
     clothColor: '#4a86e8',
     vaseCount: count,
-    vases: makeVases(count, randSeed()),
+    vases: fillBench(makeVases(count, seed), seed + 17),
     plants: [],
     strokes: {},
     selectedVaseId: null,
@@ -86,11 +87,12 @@ function load(): Data | null {
         typeof plant.petal === 'string',
     )
     const color = CLOTH_COLORS.some((item) => item.color === data.clothColor) ? data.clothColor! : '#4a86e8'
+    const count = typeof data.vaseCount === 'number' ? data.vaseCount : vases.length
     return {
       clothPattern: isPattern(data.clothPattern) ? data.clothPattern : 'gingham',
       clothColor: color,
-      vaseCount: vases.length,
-      vases,
+      vaseCount: Math.max(6, Math.min(8, count)),
+      vases: fillBench(vases, randSeed()),
       plants,
       strokes: data.strokes && typeof data.strokes === 'object' ? data.strokes : {},
       selectedVaseId: null,
@@ -188,27 +190,29 @@ export const useStore = create<State>((set, get) => ({
     if (vase) repaintVase(vase, [])
   },
   bloomAll: () =>
-    set((state) => ({
-      plants: state.vases.map((vase) => sprout(vase.id)),
-      selectedPlantId: null,
-      selectedVaseId: null,
-    })),
+    set((state) => {
+      const visible = new Set(state.vases.slice(0, state.vaseCount).map((vase) => vase.id))
+      const kept = state.plants.filter((plant) => !visible.has(plant.vaseId))
+      const grown = state.vases.slice(0, state.vaseCount).map((vase) => sprout(vase.id))
+      return { plants: [...kept, ...grown], selectedPlantId: null, selectedVaseId: null }
+    }),
   clearPlants: () => set({ plants: [], selectedPlantId: null }),
   moveVase: (id, x, z) =>
     set((state) => ({
       vases: state.vases.map((vase) => (vase.id === id ? { ...vase, home: [x, z] } : vase)),
     })),
   setVaseCount: (count) => {
-    disposeVaseArt()
-    disposeVaseGeometries()
-    const vases = makeVases(count, randSeed())
-    set({
-      vaseCount: count,
-      vases,
-      plants: [],
-      strokes: {},
-      selectedVaseId: null,
-      selectedPlantId: null,
+    const next = Math.max(6, Math.min(8, Math.round(count)))
+    set((state) => {
+      const vases = state.vases.length >= 8 ? state.vases : fillBench(state.vases, randSeed())
+      const visible = new Set(vases.slice(0, next).map((vase) => vase.id))
+      const selectedPlant = state.plants.find((plant) => plant.id === state.selectedPlantId)
+      return {
+        vaseCount: next,
+        vases,
+        selectedVaseId: state.selectedVaseId && visible.has(state.selectedVaseId) ? state.selectedVaseId : null,
+        selectedPlantId: selectedPlant && visible.has(selectedPlant.vaseId) ? selectedPlant.id : null,
+      }
     })
   },
 }))

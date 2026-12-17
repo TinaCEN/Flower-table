@@ -154,6 +154,30 @@ function layout(count: number, rng: Rng): [number, number][] {
   return pts
 }
 
+export function spawnVase(existing: Vase[], seed: number): Vase {
+  const rng = mulberry32(seed || 1)
+  const vase = makeVases(1, seed)[0]
+  vase.id = `vase-${(seed || 1).toString(36)}-${existing.length}`
+  let home: [number, number] = [(rng() - 0.5) * 2.2, (rng() - 0.5) * 1.4]
+  for (let i = 0; i < 48; i++) {
+    const x = (rng() - 0.5) * 2.6
+    const z = (rng() - 0.5) * 1.8
+    const clear = existing.every((other) => Math.hypot(other.home[0] - x, other.home[1] - z) > 0.78)
+    if (!clear) continue
+    home = [Math.max(-1.5, Math.min(1.5, x)), Math.max(-1.02, Math.min(1.02, z))]
+    break
+  }
+  vase.home = home
+  return vase
+}
+
+export function fillBench(vases: Vase[], seed = 1): Vase[] {
+  const next = vases.slice(0, 8)
+  let n = seed || 1
+  while (next.length < 8) next.push(spawnVase(next, n++))
+  return next
+}
+
 export function makeVases(count: number, seed: number): Vase[] {
   const rng = mulberry32(seed || 1)
   const shapes = [...VASE_SHAPES]

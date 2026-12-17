@@ -1,4 +1,4 @@
-import { useEffect, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Slider } from '@/components/ui/slider'
@@ -14,6 +14,7 @@ import {
 } from '@/lib/colors'
 import { countLabel, countRange, KIND_META, KIND_ORDER } from '@/lib/plants'
 import { vaseTitle } from '@/lib/vases'
+import { warmAudio } from '@/scene/physics'
 import { useStore } from '@/store'
 import type { Plant } from '@/types'
 
@@ -217,6 +218,48 @@ function PlantEditor({ plant }: { plant: Plant }) {
   )
 }
 
+function JarCount({ value, onChange }: { value: number; onChange: (count: number) => void }) {
+  const track = useRef<HTMLDivElement>(null)
+  const pick = (clientX: number) => {
+    const rect = track.current?.getBoundingClientRect()
+    if (!rect || rect.width === 0) return
+    const t = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width))
+    onChange(6 + Math.round(t * 2))
+  }
+  return (
+    <div
+      ref={track}
+      role="slider"
+      aria-label="Number of jars"
+      aria-valuemin={6}
+      aria-valuemax={8}
+      aria-valuenow={value}
+      tabIndex={0}
+      className="relative h-11 w-40 cursor-ew-resize touch-none"
+      onPointerDown={(event) => {
+        warmAudio()
+        event.currentTarget.setPointerCapture(event.pointerId)
+        pick(event.clientX)
+      }}
+      onPointerMove={(event) => {
+        if (event.currentTarget.hasPointerCapture(event.pointerId)) pick(event.clientX)
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'ArrowRight' || event.key === 'ArrowUp') onChange(Math.min(8, value + 1))
+        if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') onChange(Math.max(6, value - 1))
+      }}
+    >
+      <div className="absolute top-1/2 right-4 left-4 h-px -translate-y-1/2 bg-[#7a3044]" />
+      <div
+        className="absolute top-1/2 grid size-9 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-[#c4a36a] bg-[#fbf6ec] text-xl leading-none text-[#7a3044] shadow-[0_1px_0_#e7d7c4]"
+        style={{ left: `calc(1rem + ${(value - 6) / 2} * (100% - 2rem))` }}
+      >
+        {value}
+      </div>
+    </div>
+  )
+}
+
 export function Hud() {
   const clothPattern = useStore((state) => state.clothPattern)
   const clothColor = useStore((state) => state.clothColor)
@@ -257,37 +300,13 @@ export function Hud() {
                 : 'Tap the cloth for patterns, or drag a hem to tug it. Sweep across the flowers and they lean. Draw on an empty jar and a seed will grow. Select a jar, then drag it.'}
           </p>
         </div>
-        <div className="pointer-events-auto flex flex-wrap items-center gap-2 sm:justify-end">
-          <div className="paper-card flex rounded-full p-1">
-            {[6, 7, 8].map((count) => (
-              <button
-                key={count}
-                type="button"
-                aria-label={`${count} jars`}
-                onClick={() => {
-                  if (count === vaseCount) return
-                  setVaseCount(count)
-                  toast(`${count} new jars`)
-                }}
-                className="size-9 rounded-full text-xl leading-none"
-                style={{
-                  background: count === vaseCount ? '#7a3044' : 'transparent',
-                  color: count === vaseCount ? '#fbf6ec' : '#7a3044',
-                }}
-              >
-                {count}
-              </button>
-            ))}
-          </div>
-          <Button
-            className="ink-button"
-            onClick={() => {
-              bloomAll()
-              toast('The whole table is in bloom')
+        <div className="pointer-events-auto flex flex-col items-end gap-2">
+          <JarCount
+            value={vaseCount}
+            onChange={(count) => {
+              if (count !== vaseCount) setVaseCount(count)
             }}
-          >
-            Let the table bloom
-          </Button>
+          />
           <Button
             variant="outline"
             className="paper-button"
@@ -298,6 +317,15 @@ export function Hud() {
             }}
           >
             Clear the flowers
+          </Button>
+          <Button
+            className="ink-button"
+            onClick={() => {
+              bloomAll()
+              toast('The whole table is in bloom')
+            }}
+          >
+            Let the table bloom
           </Button>
         </div>
       </header>

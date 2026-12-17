@@ -99,6 +99,16 @@ export function warmAudio() {
   if (audio.state === 'suspended') void audio.resume()
 }
 
+export function chime() {
+  warmAudio()
+  if (!audio) return
+  if (audio.state === 'running') {
+    clink(1.15)
+    return
+  }
+  void audio.resume().then(() => clink(1.15))
+}
+
 let lastClink = 0
 
 function clink(strength: number) {
