@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Slider } from '@/components/ui/slider'
 import {
@@ -92,6 +92,62 @@ function Field({ label, value, children }: { label: string; value: string; child
       </span>
       {children}
     </label>
+  )
+}
+
+function NoteCard({ children }: { children: ReactNode }) {
+  const [rolled, setRolled] = useState(false)
+  const [openHeight, setOpenHeight] = useState(0)
+  const sheetInner = useRef<HTMLDivElement>(null)
+
+  useLayoutEffect(() => {
+    const node = sheetInner.current
+    if (!node) return
+    const measure = () => setOpenHeight(node.scrollHeight)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [children])
+
+  return (
+    <div className="paper-card pointer-events-auto relative w-full overflow-visible rounded-[0.55rem] px-5 py-4 sm:w-auto sm:max-w-md">
+      <Doodles />
+      <div className="relative z-10 flex items-start justify-between gap-3">
+        <h1 className="min-w-0 font-heading text-[2.65rem] leading-none whitespace-nowrap text-[#7a3044]">Meadow Table</h1>
+        <button
+          type="button"
+          aria-expanded={!rolled}
+          aria-controls="meadow-note"
+          aria-label={rolled ? 'Unroll the note' : 'Roll up the note'}
+          onClick={() => setRolled((open) => !open)}
+          className="mt-0.5 inline-flex shrink-0 items-center gap-1.5 rounded-[0.35rem] border border-[#c4a36a] bg-[#fffaf2] px-2 pt-1 pb-1.5 text-base leading-none text-[#7a3044] shadow-[0_1px_0_#e7d7c4] sm:mt-1 sm:px-2.5"
+        >
+          <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden>
+            <path d="M2.5 5.5h11v4.2c-1.6.9-2.4.2-3.7.2-1.4 0-2 .9-3.3.9S4.8 9.9 3.4 9.9c-.8 0-1.3.2-1.9.4V5.5z" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
+            <path d="M4 5.5V3.8M8 5.5V3.2M12 5.5V3.8" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+          </svg>
+          <span className="hidden sm:inline">{rolled ? 'Unroll' : 'Roll up'}</span>
+        </button>
+      </div>
+      <div className={rolled ? 'paper-roll is-rolled' : 'paper-roll'}>
+        <div className="paper-roll-sheet" id="meadow-note" style={{ height: rolled ? 0 : openHeight }}>
+          <div className="paper-roll-sheet-inner" ref={sheetInner}>
+            <p className="mt-2 line-clamp-3 text-lg leading-snug text-[#8a5360] sm:line-clamp-none">{children}</p>
+          </div>
+        </div>
+        <div className="paper-roll-tube" aria-hidden>
+          <div className="paper-roll-cylinder">
+            <svg className="paper-roll-spiral" viewBox="0 0 18 18">
+              <circle cx="9" cy="9" r="7.2" fill="#f8f1e4" stroke="#c4a36a" strokeWidth="1.15" />
+              <circle cx="9" cy="9" r="4.5" fill="none" stroke="#a67c45" strokeWidth="1.15" />
+              <circle cx="9" cy="9" r="1.7" fill="#fbf6ec" stroke="#8d6840" strokeWidth="0.9" />
+            </svg>
+            <span className="paper-roll-tongue" />
+          </div>
+        </div>
+      </div>
+    </div>
   )
 }
 
@@ -286,17 +342,13 @@ export function Hud() {
   return (
     <div className="pointer-events-none absolute inset-0 z-10 font-sans text-[#6d2e40] select-none">
       <header className="flex flex-col gap-2 p-3 sm:flex-row sm:items-start sm:justify-between sm:gap-3 sm:p-5">
-        <div className="paper-card pointer-events-auto relative w-full overflow-visible rounded-[0.55rem] px-5 py-4 sm:w-auto sm:max-w-md">
-          <Doodles />
-          <h1 className="font-heading text-[2.65rem] leading-none text-[#7a3044]">Meadow Table</h1>
-          <p className="mt-2 line-clamp-3 text-lg leading-snug text-[#8a5360] sm:line-clamp-none">
-            {vase && !plant
-              ? 'Draw a petal on the pad. The stems grow as usual, and the flowers take that shape. Hold the jar to drag it.'
-              : plant
-                ? 'Draw again to change the petals. The stems stay put. Hold the jar, or the flowers, to slide it.'
-                : 'Tap a jar, then draw a petal on the pad. The stems are their own. Hold a jar to slide it. Tug a hem, or sweep the flowers and they lean.'}
-          </p>
-        </div>
+        <NoteCard>
+          {vase && !plant
+            ? 'Draw a petal on the pad. The stems grow as usual, and the flowers take that shape. Hold the jar to drag it.'
+            : plant
+              ? 'Draw again to change the petals. The stems stay put. Hold the jar, or the flowers, to slide it.'
+              : 'Tap a jar, then draw a petal on the pad. The stems are their own. Hold a jar to slide it. Tug a hem, or sweep the flowers and they lean.'}
+        </NoteCard>
         <div className="pointer-events-auto flex flex-col items-end gap-2">
           <JarCount
             value={vaseCount}
